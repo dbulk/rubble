@@ -34,3 +34,5 @@ addEventListener('message', ({ source, data }) => {
 ## License
 
 [MIT](LICENSE)
+
+The mountains are traced from New Zealand terrain data, Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved), licensed under [CC BY 3.0 NZ](https://creativecommons.org/licenses/by/3.0/nz/). It came by way of Mapzen's [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
