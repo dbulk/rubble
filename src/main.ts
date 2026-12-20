@@ -1,7 +1,6 @@
 import { el, reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
 import { Game, WIDTH } from './game.ts';
-import { onHostVolume } from './host.ts';
 import { Keys } from './input.ts';
 import { Loop } from './loop.ts';
 import { money } from './money.ts';
@@ -26,8 +25,13 @@ const DIALOG_DELAY = 400; // ms before its buttons work, as a click or key may h
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
 class GameElement extends HTMLElement {
+  static readonly observedAttributes = ['effects-volume'];
+  /** The sounds a page around the game can set the volume of, each with an attribute such as effects-volume */
+  readonly channels = ['effects'] as const;
+
   private game = new Game(seeded(Date.now()));
   private dialogOpened = 0;
+  private pointerType = matchMedia('(pointer: fine)').matches ? 'mouse' : 'touch';
   private readonly loop = new Loop(
     (dt) => { this.step(dt); },
     (elapsed) => { this.effects.step(elapsed); this.draw(); }
@@ -64,6 +68,7 @@ class GameElement extends HTMLElement {
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('blur', this.pause);
     document.addEventListener('visibilitychange', this.pause);
+    document.addEventListener('pointerlockchange', this.onLockChange);
     this.draw();
     this.showDialog(TITLE, [HELP], 'Play');
   }
@@ -76,13 +81,15 @@ class GameElement extends HTMLElement {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
-    this.loop.stop();
+    document.removeEventListener('pointerlockchange', this.onLockChange);
+    this.setPlaying(false);
   }
 
-  /** Hands the volume, from 0 to 1, to whatever is around the game. The game's own sound button goes away. */
-  setVolume (volume: number): void {
-    this.sound.hostVolume = volume;
-    this.soundButton.hidden = true;
+  /** A page that sets effects-volume, from 0 to 1, takes over from the game's own sound button */
+  attributeChangedCallback (_name: string, _old: string | null, value: string | null): void {
+    const volume = value === null ? NaN : Number(value);
+    this.sound.hostVolume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : undefined;
+    this.soundButton.hidden = this.sound.hostVolume !== undefined;
   }
 
   private button (label: string, onClick: () => void, className = ''): HTMLButtonElement {
@@ -91,8 +98,45 @@ class GameElement extends HTMLElement {
     return button;
   }
 
+  /** Keys typed into the page around the game, such as on its controls, are left alone */
+  private ownsKey ({ target }: KeyboardEvent): boolean {
+    return target === this || target === document.body || target === document.documentElement;
+  }
+
+  private inside (event: Event): boolean {
+    return event.composedPath().includes(this);
+  }
+
+  private get locked (): boolean {
+    return document.pointerLockElement === this;
+  }
+
+  /** Keeps the mouse to the game while it plays, so the paddle can't be lost off the edge. Escape lets go. */
+  private lockPointer (): void {
+    if (this.pointerType !== 'mouse' || this.locked) {
+      return;
+    }
+    try {
+      // Refused for a moment after Escape lets go, and in some frames. The paddle still follows the pointer then.
+      Promise.resolve(this.requestPointerLock()).catch(() => { });
+    } catch { /* as above */ }
+  }
+
+  private readonly onLockChange = (): void => {
+    if (!this.locked) {
+      this.pause();
+    }
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.loop.running || event.ctrlKey || event.metaKey || event.altKey) {
+    if (this.dialog.open && event.key === 'Escape' && this.ownsKey(event)) {
+      event.preventDefault();
+      if (this.dialogReady) {
+        this.dialog.close();
+      }
+      return;
+    }
+    if (!this.loop.running || event.ctrlKey || event.metaKey || event.altKey || !this.ownsKey(event)) {
       return;
     }
     if (event.key === 'p' || event.key === 'P' || event.key === 'b' || event.key === 'B' || event.key === 'Escape') {
@@ -110,15 +154,24 @@ class GameElement extends HTMLElement {
     this.keys.release(event.code);
   };
 
+  // A mouse moves the paddle from anywhere on the page, or by how far it moves once locked. A finger has to start on the game.
   private readonly onPointer = (event: PointerEvent): void => {
-    if (this.loop.running) {
-      const { left, width } = this.renderer.canvas.getBoundingClientRect();
+    if (event.type === 'pointerdown') {
+      this.pointerType = event.pointerType;
+    }
+    if (!this.loop.running) {
+      return;
+    }
+    const { left, width } = this.renderer.canvas.getBoundingClientRect();
+    if (this.locked) {
+      this.game.placePaddle(this.game.paddle + event.movementX / width * WIDTH);
+    } else if (event.pointerType === 'mouse' || this.inside(event)) {
       this.game.placePaddle((event.clientX - left) / width * WIDTH);
     }
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (this.loop.running && !onButton(event)) {
+    if (this.loop.running && this.inside(event) && !onButton(event)) {
       this.game.launch();
     }
   };
@@ -134,6 +187,7 @@ class GameElement extends HTMLElement {
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
     this.setPlaying(true);
+    this.lockPointer();
   }
 
   private readonly pause = (): void => {
@@ -208,6 +262,10 @@ class GameElement extends HTMLElement {
       this.loop.stop();
     }
     this.keys.releaseAll();
+    if (!playing && this.locked) {
+      document.exitPointerLock();
+    }
+    this.page.inert = !playing && this.dialog.open;
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;
     this.moneyButton.disabled = !playing;
@@ -230,7 +288,9 @@ class GameElement extends HTMLElement {
       ...content.map((part) => typeof part === 'string' ? el('p', {}, part) : part),
       close
     );
-    this.dialog.showModal();
+    // Not modal, which would shut off the whole page around the game as well
+    this.dialog.show();
+    this.page.inert = true;
     this.dialogOpened = performance.now();
     close.focus(); // not the first thing in the shop
   }
@@ -240,8 +300,4 @@ class GameElement extends HTMLElement {
   }
 }
 
-customElements.define('the-game', GameElement);
-
-onHostVolume((volume) => {
-  document.querySelectorAll<GameElement>('the-game').forEach((game) => { game.setVolume(volume); });
-});
+customElements.define('rubble-game', GameElement);

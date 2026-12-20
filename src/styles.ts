@@ -5,7 +5,14 @@ export default `
   --line: #d0d3d6;
   --key: #dfe2e5;
   --accent: #2f6fbd;
+  /* Fills the box it's given, and measures itself by it */
   display: block;
+  position: relative;
+  height: 100%;
+  min-height: 360px;
+  overflow: auto;
+  container-type: size;
+  background: var(--bg);
   color: var(--fg);
   font-family: system-ui, sans-serif;
 }
@@ -20,8 +27,8 @@ export default `
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-/* As wide as the window leaves it tall */
-.page { width: min(100%, max(200px, (100dvh - 72px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
+/* As wide as its height leaves room for */
+.page { width: min(100%, max(200px, (100cqh - 72px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -43,15 +50,23 @@ button:focus-visible { outline: 3px solid #4b8fe2; outline-offset: 2px; }
 @media (hover: hover) { button:not(:disabled, [aria-disabled=true]):hover { filter: brightness(.93); } }
 .primary { background: var(--accent); color: #fff; }
 
+/* Over the game only, dimming it, as the page around it stays in use */
 dialog {
-  width: min(320px, calc(100vw - 32px));
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: min(320px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100% - 20px);
+  margin: auto;
+  overflow: auto;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45);
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
   text-align: center;
 }
-dialog::backdrop { background: rgb(0 0 0 / .45); }
 h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
@@ -82,7 +97,7 @@ dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 /* Easier to hit with a finger than it looks */
 .money::after { content: ''; position: absolute; inset: -6px -10px -10px -6px; }
 
-dialog:has(.shop) { width: min(580px, calc(100vw - 20px)); padding: 12px; }
+dialog:has(.shop) { width: min(580px, calc(100% - 20px)); padding: 12px; }
 dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-shadow: 0 0 0 12px var(--bg); }
 .shop { margin-bottom: 12px; }
 .shop p { margin: 0 0 10px; font-size: 14px; }

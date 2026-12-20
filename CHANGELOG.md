@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- While you play, the mouse pointer stays with the game, so the paddle can't slip away off the edge. Escape lets go and pauses
+- On a page with other things on it, the game's messages and shop cover only the game, not the whole page
+- For sites: the game is an element, `<rubble-game>`, to put straight into a page, and its volume is set with an attribute
+
 ## v0.1.0 - 2026-12-20
 
 - Catch the rubble that falls from broken bricks for money, which replaces points. Bigger pieces and harder bricks are worth more, and your best is the most you've earned in a game
