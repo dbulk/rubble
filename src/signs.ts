@@ -1,5 +1,5 @@
+import { makeCanvas } from './canvas.ts';
 import { POWERUPS, POWERUP_TYPES, type PowerupType } from './powerups.ts';
-import { makeCanvas } from './sprites.ts';
 
 export const SIGN_SIZE = 34;
 

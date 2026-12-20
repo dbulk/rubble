@@ -1,4 +1,5 @@
 import { BRICK_HEIGHT, BRICK_WIDTH } from './bricks.ts';
+import { RESOLUTION, makeCanvas } from './canvas.ts';
 import { BALL_SIZE, LONG_PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH, SHORT_PADDLE_WIDTH } from './game.ts';
 import { seeded, type Random } from './random.ts';
 
@@ -23,8 +24,6 @@ export interface Sprites {
 export const VARIANTS = 6; // of each kind of brick, so a wall doesn't look stamped
 export const DUST_SIZE = 32;
 
-const RESOLUTION = 2; // canvas pixels per field unit, to stay sharp on dense screens
-
 // By strength: sandstone, slate, granite
 export const STONE: Record<number, Colors> = {
   1: { face: '#c9a26b', light: '#ebcf9f', dark: '#7f5c30' },
@@ -38,18 +37,6 @@ const CRACKS: ReadonlyArray<readonly Line[]> = [
   [[[0.3, 0], [0.38, 0.35], [0.28, 0.6], [0.42, 1]], [[0.38, 0.35], [0.5, 0.5], [0.55, 0.72]], [[0.28, 0.6], [0.12, 0.72]]],
   [[[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5], [0, 0.35]], [[0.8, 0.45], [0.74, 0.75], [0.8, 1]], [[0.66, 0.35], [0.62, 0]]]
 ];
-
-export function makeCanvas (width: number, height: number): { canvas: HTMLCanvasElement, context: CanvasRenderingContext2D } {
-  const canvas = document.createElement('canvas');
-  canvas.width = width * RESOLUTION;
-  canvas.height = height * RESOLUTION;
-  const context = canvas.getContext('2d');
-  if (context === null) {
-    throw new Error('This browser has no 2D canvas');
-  }
-  context.scale(RESOLUTION, RESOLUTION);
-  return { canvas, context };
-}
 
 function trace (context: CanvasRenderingContext2D, line: Line): void {
   context.beginPath();
