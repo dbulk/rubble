@@ -161,3 +161,45 @@ test('the safety net saves a ball once', () => {
     assert.equal(game.balls, balls);
   }
 });
+
+/** A launched game with a block of bricks, and the ball about to hit the middle of it from below */
+function block (strength: number, across: number, down: number): Game {
+  const game = playing();
+  game.bricks = Array.from({ length: across * down }, (_, i) =>
+    ({ x: 200 + (i % across) * 50, y: 200 + Math.floor(i / across) * 24, strength, left: strength }));
+  Object.assign(game.inPlay[0], { x: 200 + across * 25, y: 200 + down * 24 + 10, vx: 0, vy: -460 });
+  return game;
+}
+
+test('a heavy ball goes straight through any brick, scoring every hit it would have taken', () => {
+  const game = block(3, 3, 3);
+  give(game, 'heavy');
+  run(game, 0.3);
+  assert.equal(game.bricks.length, 6);
+  assert.equal(game.score, 90);
+  assert.ok(game.inPlay[0].vy < 0 && game.inPlay[0].y < 200);
+});
+
+test('dynamite takes out the next brick hit and those around it, once', () => {
+  const game = block(3, 5, 3);
+  give(game, 'dynamite');
+  const events = game.step(0.02, 0).map(({ type }) => type);
+  assert.deepEqual(events, ['blast', ...Array.from({ length: 6 }, () => 'break')]);
+  assert.equal(game.bricks.length, 9);
+  assert.ok(game.inPlay[0].vy > 0);
+  assert.ok(!game.active.has('dynamite'));
+});
+
+test('clearing a level with either one starts the next with one ball, held', () => {
+  for (const type of ['heavy', 'dynamite'] as const) {
+    const game = block(1, 1, 1);
+    give(game, 'multi');
+    give(game, type);
+    Object.assign(game.inPlay[0], { x: 225, y: 234, vx: 0, vy: -460 });
+    run(game, 0.1);
+    assert.equal(game.level, 2);
+    assert.equal(game.inPlay.length, 1);
+    assert.ok(game.inPlay[0].held);
+    assert.equal(game.score, 10);
+  }
+});

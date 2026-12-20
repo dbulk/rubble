@@ -16,7 +16,7 @@ export interface Sprites {
   /** By width */
   paddles: Record<number, HTMLCanvasElement>
   /** The surface turns as the ball rolls, under shading that stays put */
-  ball: { surface: HTMLCanvasElement, shading: HTMLCanvasElement }
+  ball: { surface: HTMLCanvasElement, heavy: HTMLCanvasElement, shading: HTMLCanvasElement }
 }
 
 export const VARIANTS = 6; // of each kind of brick, so a wall doesn't look stamped
@@ -278,31 +278,36 @@ function drawPaddle (length: number): HTMLCanvasElement {
 /** A wrecking ball of pale steel, to stand out on any background */
 function drawBall (): Sprites['ball'] {
   const surface = makeCanvas(BALL_SIZE, BALL_SIZE);
+  const heavy = makeCanvas(BALL_SIZE, BALL_SIZE);
   const shading = makeCanvas(BALL_SIZE, BALL_SIZE);
   const radius = BALL_SIZE / 2;
-  for (const { context } of [surface, shading]) {
+  for (const { context } of [surface, heavy, shading]) {
     context.translate(radius, radius);
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.clip();
   }
 
-  const { context } = surface;
-  context.fillStyle = '#dfdfe6';
-  context.fillRect(-radius, -radius, BALL_SIZE, BALL_SIZE);
-  // The seam where its halves were cast together
-  for (const { color, y } of [{ color: '#ffffff', y: 0.8 }, { color: '#74747f', y: 0 }]) {
-    context.strokeStyle = color;
-    context.lineWidth = 1;
-    context.beginPath();
-    context.ellipse(0, y, radius, 2.4, 0, 0, Math.PI);
-    context.stroke();
-  }
-  context.fillStyle = '#8b8b97'; // dents
-  for (const [x, y, size] of [[-2.6, -2.4, 1.1], [2.4, -3.6, 0.8], [3.2, -0.4, 0.7], [-1.2, 4.8, 0.8]]) {
-    context.beginPath();
-    context.arc(x, y, size, 0, Math.PI * 2);
-    context.fill();
+  for (const { context, face, light, dark } of [
+    { context: surface.context, face: '#dfdfe6', light: '#ffffff', dark: '#8b8b97' },
+    { context: heavy.context, face: '#ff8b2e', light: '#ffe08a', dark: '#a8330c' } // red hot
+  ]) {
+    context.fillStyle = face;
+    context.fillRect(-radius, -radius, BALL_SIZE, BALL_SIZE);
+    // The seam where its halves were cast together
+    for (const { color, y } of [{ color: light, y: 0.8 }, { color: dark, y: 0 }]) {
+      context.strokeStyle = color;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.ellipse(0, y, radius, 2.4, 0, 0, Math.PI);
+      context.stroke();
+    }
+    context.fillStyle = dark; // dents
+    for (const [x, y, size] of [[-2.6, -2.4, 1.1], [2.4, -3.6, 0.8], [3.2, -0.4, 0.7], [-1.2, 4.8, 0.8]]) {
+      context.beginPath();
+      context.arc(x, y, size, 0, Math.PI * 2);
+      context.fill();
+    }
   }
 
   const light = shading.context.createRadialGradient(-2.5, -2.8, 0, -1, -1, radius + 1.2);
@@ -312,7 +317,7 @@ function drawBall (): Sprites['ball'] {
   light.addColorStop(1, 'rgb(30 30 50 / 0.65)');
   shading.context.fillStyle = light;
   shading.context.fillRect(-radius, -radius, BALL_SIZE, BALL_SIZE);
-  return { surface: surface.canvas, shading: shading.canvas };
+  return { surface: surface.canvas, heavy: heavy.canvas, shading: shading.canvas };
 }
 
 export function drawSprites (): Sprites {

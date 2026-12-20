@@ -1,4 +1,4 @@
-import type { Chunk, Debris, Dust } from './debris.ts';
+import type { Blast, Chunk, Debris, Dust } from './debris.ts';
 import {
   BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Brick, type Game
 } from './game.ts';
@@ -30,7 +30,7 @@ export class Renderer {
     ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, { chunks, dust }: Debris, callout?: Callout): void {
+  draw (game: Game, { chunks, dust, blasts }: Debris, callout?: Callout): void {
     const { context } = this;
     if (this.sceneryLevel !== game.level) {
       this.sceneryLevel = game.level;
@@ -41,6 +41,7 @@ export class Renderer {
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
     dust.forEach((puff) => { this.drawDust(puff); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
+    blasts.forEach((blast) => { this.drawBlast(blast); });
     this.drawActive(game);
     const { paddleWidth } = game;
     context.drawImage(this.sprites.paddles[paddleWidth], game.paddle - paddleWidth / 2, PADDLE_TOP, paddleWidth, PADDLE_HEIGHT);
@@ -53,7 +54,17 @@ export class Renderer {
     game.falling.forEach(({ type, x, y }) => { this.drawSign(this.signs[type], x, y, SIGN_SIZE); });
     if (!game.over) {
       // Turning with its height keeps a ball still while it sits on the paddle
-      game.inPlay.forEach(({ x, y }) => { this.drawBall(x, y, (PADDLE_TOP - BALL_SIZE / 2 - y) / BALL_TURN); });
+      for (const { x, y } of game.inPlay) {
+        const heavy = game.active.has('heavy');
+        if (heavy) {
+          this.drawGlow(x, y, BALL_SIZE * 1.5, 0.8);
+        }
+        const angle = (PADDLE_TOP - BALL_SIZE / 2 - y) / BALL_TURN;
+        this.drawBall(x, y, angle, heavy);
+        if (game.active.has('dynamite')) {
+          this.drawFuse(x, y, angle);
+        }
+      }
     }
     if (callout !== undefined) {
       this.drawCallout(callout);
@@ -130,6 +141,46 @@ export class Renderer {
     context.restore();
   }
 
+  private drawGlow (x: number, y: number, reach: number, strength: number): void {
+    const { context } = this;
+    const glow = context.createRadialGradient(x, y, 0, x, y, reach);
+    glow.addColorStop(0, `rgb(255 225 140 / ${strength})`);
+    glow.addColorStop(0.45, `rgb(255 130 40 / ${strength * 0.6})`);
+    glow.addColorStop(1, 'rgb(255 80 20 / 0)');
+    context.fillStyle = glow;
+    context.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+  }
+
+  /** Sticks out of the ball and turns with it, with a spark at the end */
+  private drawFuse (x: number, y: number, angle: number): void {
+    const { context } = this;
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.strokeStyle = '#e8412f';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(0, -BALL_SIZE / 2);
+    context.lineTo(0, -BALL_SIZE / 2 - 5);
+    context.stroke();
+    this.drawGlow(0, -BALL_SIZE / 2 - 7, 8, 1);
+    context.restore();
+  }
+
+  private drawBlast ({ x, y, age }: Blast): void {
+    const { context } = this;
+    const reach = BRICK_WIDTH * (0.6 + 1.2 * Math.sqrt(age));
+    this.drawGlow(x, y, reach, 1 - age);
+    context.save();
+    context.globalAlpha = 1 - age;
+    context.strokeStyle = '#ffe9b0';
+    context.lineWidth = 5 * (1 - age);
+    context.beginPath();
+    context.arc(x, y, reach * 0.8, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
   private drawCallout ({ text, x, age }: Callout): void {
     const { context } = this;
     context.save();
@@ -186,13 +237,13 @@ export class Renderer {
     }
   }
 
-  private drawBall (x: number, y: number, angle = 0): void {
+  private drawBall (x: number, y: number, angle = 0, heavy = false): void {
     const { context, sprites: { ball } } = this;
     const radius = BALL_SIZE / 2;
     context.save();
     context.translate(x, y);
     context.rotate(angle);
-    context.drawImage(ball.surface, -radius, -radius, BALL_SIZE, BALL_SIZE);
+    context.drawImage(heavy ? ball.heavy : ball.surface, -radius, -radius, BALL_SIZE, BALL_SIZE);
     context.rotate(-angle);
     context.drawImage(ball.shading, -radius, -radius, BALL_SIZE, BALL_SIZE);
     context.restore();
