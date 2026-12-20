@@ -12,3 +12,15 @@ test('debris falls off the bottom and is gone', () => {
   }
   assert.equal(debris.chunks.length, 0);
 });
+
+test('dust spreads from a brick and fades away', () => {
+  const debris = new Debris(seeded(1));
+  debris.add({ x: 100, y: 100, strength: 1, left: 0 }, 9);
+  assert.equal(debris.dust.length, 3);
+  debris.step(0.1);
+  assert.ok(debris.dust.every(({ age }) => age > 0 && age < 1));
+  for (let i = 0; i < 60; i++) {
+    debris.step(1 / 60);
+  }
+  assert.equal(debris.dust.length, 0);
+});

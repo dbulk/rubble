@@ -4,6 +4,8 @@
 
 - Score, level and spare balls are drawn in the scene, with the balls as icons
 - Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
+- Bricks are textured sandstone, slate and granite, and break into jagged chunks, grit and dust
+- The paddle is a riveted steel beam and the ball is a wrecking ball that turns as it flies
 
 ## v0.0.1 - 2026-12-20
 
