@@ -50,7 +50,7 @@ export class Game {
   level = 1;
   balls = BALLS; // to lose before the game is over. However many are in play, they count as one.
   paddle = WIDTH / 2;
-  bricks = build(1);
+  bricks: Brick[];
   inPlay: Ball[] = [];
   falling: Falling[] = [];
   rubble: Rubble[] = [];
@@ -61,6 +61,7 @@ export class Game {
 
   constructor (random: Random) {
     this.random = random;
+    this.bricks = build(1, random);
     this.hold();
   }
 
@@ -178,7 +179,7 @@ export class Game {
 
   private startLevel (level: number): void {
     this.level = level;
-    this.bricks = build(level);
+    this.bricks = build(level, this.random);
     this.hide([...this.shop.good, ...this.pickBad(this.shop.bad(level))]);
   }
 

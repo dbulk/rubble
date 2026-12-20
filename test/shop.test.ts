@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game, PADDLE_TOP, WIDTH } from '../src/game.ts';
-import { LEVELS } from '../src/levels.ts';
 import { POWERUPS } from '../src/powerups.ts';
 import { seeded } from '../src/random.ts';
 import { WORTH, crumble } from '../src/rubble.ts';
@@ -18,7 +17,7 @@ function rich (): Game {
 
 test('the pieces of a brick add up to what it is worth, and bigger ones are worth more', () => {
   const random = seeded(1);
-  for (const strength of [1, 2, 3]) {
+  for (const strength of [1, 2, 3, 4, 5]) {
     for (let i = 0; i < 500; i++) {
       const pieces = crumble({ x: 0, y: 0, strength, left: 0 }, random).sort((a, b) => a.size - b.size);
       assert.equal(pieces.reduce((sum, { value }) => sum + value, 0), WORTH[strength]);
@@ -78,16 +77,16 @@ test('what is bought goes into the bricks at once, with a bad one for every thre
   assert.ok(!game.buy('sorting'), 'nothing left to sort');
 });
 
-test('every level hides all that was bought, and the repeats add a bad one', () => {
+test('every level hides all that was bought, and every fifth one cleared adds a bad one', () => {
   const game = rich();
   GOOD_WARES.forEach((ware) => { while (game.buy(ware)) { /* all of them */ } });
   const good = game.shop.good.length;
-  for (let level = 2; level <= LEVELS.length + 1; level++) {
+  for (let level = 2; level <= 11; level++) {
     game.bricks = [];
     game.step(1 / 240, 0);
     assert.equal(game.level, level);
     assert.equal(hidden(game, true), good);
-    assert.equal(hidden(game, false), Math.floor(good / 3) + (level > LEVELS.length ? 1 : 0));
+    assert.equal(hidden(game, false), Math.floor(good / 3) + Math.floor((level - 1) / 5));
   }
 });
 

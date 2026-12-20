@@ -24,18 +24,22 @@ export interface Sprites {
 export const VARIANTS = 6; // of each kind of brick, so a wall doesn't look stamped
 export const DUST_SIZE = 32;
 
-// By strength: sandstone, slate, granite
+// By strength: sandstone, slate, granite, greenstone, basalt with fire in it
 export const STONE: Record<number, Colors> = {
   1: { face: '#c9a26b', light: '#ebcf9f', dark: '#7f5c30' },
   2: { face: '#7d8fa3', light: '#b4c4d4', dark: '#45556a' },
-  3: { face: '#5d5566', light: '#948aa0', dark: '#2a2630' }
+  3: { face: '#5d5566', light: '#948aa0', dark: '#2a2630' },
+  4: { face: '#2f7a5f', light: '#8fd6b4', dark: '#12402f' },
+  5: { face: '#332c31', light: '#d9683a', dark: '#120e12' }
 };
 const STRENGTHS = Object.keys(STONE).map(Number);
 
 // Across a brick from 0 to 1. The first hit shows the first crack with its branches, and so on.
 const CRACKS: ReadonlyArray<readonly Line[]> = [
   [[[0.3, 0], [0.38, 0.35], [0.28, 0.6], [0.42, 1]], [[0.38, 0.35], [0.5, 0.5], [0.55, 0.72]], [[0.28, 0.6], [0.12, 0.72]]],
-  [[[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5], [0, 0.35]], [[0.8, 0.45], [0.74, 0.75], [0.8, 1]], [[0.66, 0.35], [0.62, 0]]]
+  [[[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5], [0, 0.35]], [[0.8, 0.45], [0.74, 0.75], [0.8, 1]], [[0.66, 0.35], [0.62, 0]]],
+  [[[0.12, 1], [0.18, 0.7], [0.1, 0.4], [0.16, 0]], [[0.18, 0.7], [0.34, 0.8]]],
+  [[[0.9, 0], [0.86, 0.3], [0.94, 0.6], [0.88, 1]], [[0.86, 0.3], [0.7, 0.15]], [[0.94, 0.6], [1, 0.66]]]
 ];
 
 function trace (context: CanvasRenderingContext2D, line: Line): void {
@@ -74,6 +78,32 @@ function drawStone (strength: number, random: Random): HTMLCanvasElement {
       context.lineWidth = between(0.4, 1.4);
       context.strokeStyle = either();
       context.stroke();
+    }
+  } else if (strength === 4) { // greenstone: cloudy swirls
+    for (let i = 0; i < 14; i++) {
+      context.beginPath();
+      context.ellipse(between(0, BRICK_WIDTH), between(0, BRICK_HEIGHT), between(5, 18), between(2, 7), between(-0.6, 0.2), 0, between(2, 6));
+      context.globalAlpha = between(0.12, 0.45);
+      context.lineWidth = between(0.6, 3);
+      context.strokeStyle = either();
+      context.stroke();
+    }
+  } else if (strength === 5) { // basalt: glowing veins
+    for (let i = 0; i < 5; i++) {
+      const line: Point[] = [[between(-5, BRICK_WIDTH), between(0, BRICK_HEIGHT)]];
+      for (let j = 0; j < 4; j++) {
+        const [x, y] = line[j];
+        line.push([x + between(3, 10), y + between(-6, 6)]);
+      }
+      for (const { color, thickness, alpha } of [
+        { color: '#ff5a1f', thickness: 2.6, alpha: 0.3 }, { color: '#ffb25c', thickness: 0.8, alpha: 0.9 }
+      ]) {
+        trace(context, line);
+        context.globalAlpha = alpha;
+        context.lineWidth = thickness;
+        context.strokeStyle = color;
+        context.stroke();
+      }
     }
   } else { // granite: packed crystals
     for (let i = 0; i < 110; i++) {

@@ -1,5 +1,6 @@
-import { LEVELS } from './levels.ts';
+import { layout } from './levels.ts';
 import type { PowerupType } from './powerups.ts';
+import type { Random } from './random.ts';
 
 export const BRICK_WIDTH = 50;
 export const BRICK_HEIGHT = 24;
@@ -12,8 +13,8 @@ export interface Brick {
   hides?: PowerupType | undefined
 }
 
-export function build (level: number): Brick[] {
-  return LEVELS[(level - 1) % LEVELS.length].flatMap((row, y) => [...row].flatMap((cell, x) => {
+export function build (level: number, random: Random): Brick[] {
+  return layout(level, random).flatMap((row, y) => [...row].flatMap((cell, x) => {
     const strength = Number(cell);
     return strength === 0
       ? []

@@ -1,9 +1,9 @@
 import { POWERUPS, type GoodType } from './powerups.ts';
-import { LEVELS } from './levels.ts';
 
 export type Ware = GoodType | 'sorting';
 
 const GOOD_PER_BAD = 3; // every third good one brings a bad one with it
+const LEVELS_PER_BAD = 5; // one more each time this many are cleared
 const SORTING_PRICE = 200;
 
 export const GOOD_WARES = (Object.keys(POWERUPS) as Array<keyof typeof POWERUPS>)
@@ -25,11 +25,11 @@ export class Shop {
     return GOOD_WARES.flatMap((type) => Array.from({ length: this.count(type) }, () => type));
   }
 
-  /** How many bad ones to hide. One more each time the levels repeat, but none before anything is bought. */
+  /** How many bad ones to hide. It goes up as the levels do, but there are none before anything is bought. */
   bad (level: number): number {
     const good = this.good.length;
-    const repeats = Math.floor((level - 1) / LEVELS.length);
-    return good === 0 ? 0 : Math.max(0, Math.floor(good / GOOD_PER_BAD) + repeats - this.count('sorting'));
+    const later = Math.floor((level - 1) / LEVELS_PER_BAD);
+    return good === 0 ? 0 : Math.max(0, Math.floor(good / GOOD_PER_BAD) + later - this.count('sorting'));
   }
 
   /** Goes up with each one bought. There's none when there's no more to buy. */

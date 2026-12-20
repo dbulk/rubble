@@ -6,8 +6,10 @@
 - Spend it on powerups in the shop, between levels or any time by tapping your money or pressing B. Each one you buy is hidden in every level from then on, and every third brings a bad one along. Sorting gets rid of bad ones
 - Catch the round ones: long beam, slow, multiball, magnet, safety net, heavy ball, dynamite and extra ball. Dodge the diamonds: short beam and fast
 - Level and spare balls are drawn in the scene, with the balls as icons
+- 20 more shapes to knock down, from a kiwi to a citadel, with random patterns in between that are different every game and never run out
+- Greenstone takes four hits and fiery basalt five
 - Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
-- Bricks are textured sandstone, slate and granite, and break into jagged chunks, grit and dust
+- Bricks are textured stone, and break into jagged chunks, grit and dust
 - The paddle is a riveted steel beam and the ball is a wrecking ball that turns as it flies
 - The ball starts at the same speed on every level
 
