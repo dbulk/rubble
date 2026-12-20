@@ -1,15 +1,10 @@
-import { BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, type Brick } from './game.ts';
+import { BRICK_HEIGHT, BRICK_WIDTH, type Brick } from './bricks.ts';
+import { HEIGHT } from './game.ts';
 import type { Random } from './random.ts';
+import { chip, fall, type Chunk } from './rubble.ts';
 
-const GRAVITY = 900;
 const BLAST_SECONDS = 0.45;
 const DUST_DRAG = 3; // how fast dust slows in the air
-
-/** The corners go around its middle, at a size of 1 */
-export interface Chunk {
-  x: number, y: number, vx: number, vy: number, angle: number, spin: number, size: number, strength: number
-  corners: ReadonlyArray<readonly [x: number, y: number]>
-}
 
 /** Age runs from 0 to 1, when it's gone */
 export interface Dust { x: number, y: number, vx: number, vy: number, size: number, age: number, life: number, strength: number }
@@ -17,7 +12,7 @@ export interface Dust { x: number, y: number, vx: number, vy: number, size: numb
 /** A ring of fire spreading from where dynamite went off. Age runs from 0 to 1, when it's gone. */
 export interface Blast { x: number, y: number, age: number }
 
-/** Bits of brick falling off the screen, and dust that hangs. Only for looks: the ball goes straight through them. */
+/** Grit falling off the screen, and dust that hangs. Only for looks: the rubble worth catching is in the game. */
 export class Debris {
   chunks: Chunk[] = [];
   dust: Dust[] = [];
@@ -28,22 +23,11 @@ export class Debris {
     this.random = random;
   }
 
-  /** A few big chunks among lots of grit, with a puff of dust for every three */
-  add ({ x, y, strength }: Brick, count: number): void {
+  /** Grit, too small to be worth catching, with a puff of dust for every three */
+  add (brick: Brick, count: number): void {
+    const { x, y, strength } = brick;
     for (let i = 0; i < count; i++) {
-      const across = this.random();
-      const size = 2 + 13 * this.random() ** 2.5;
-      this.chunks.push({
-        x: x + across * BRICK_WIDTH,
-        y: y + this.between(0, BRICK_HEIGHT),
-        vx: (across - 0.5) * 160 + this.between(-70, 70), // outwards
-        vy: this.between(-200, 40),
-        angle: this.between(0, Math.PI * 2),
-        spin: this.between(-9, 9),
-        size,
-        strength,
-        corners: this.corners()
-      });
+      this.chunks.push(chip(brick, 2 + 5 * this.random() ** 2, this.random));
     }
     for (let i = 0; i < count / 3; i++) {
       const across = this.random();
@@ -70,12 +54,7 @@ export class Debris {
     }
     this.blasts = this.blasts.filter(({ age }) => age < 1);
 
-    for (const chunk of this.chunks) {
-      chunk.vy += GRAVITY * dt;
-      chunk.x += chunk.vx * dt;
-      chunk.y += chunk.vy * dt;
-      chunk.angle += chunk.spin * dt;
-    }
+    this.chunks.forEach((chunk) => { fall(chunk, dt); });
     this.chunks = this.chunks.filter(({ y, size }) => y < HEIGHT + size);
 
     const slowing = Math.exp(-DUST_DRAG * dt);
@@ -91,14 +70,5 @@ export class Debris {
 
   private between (min: number, max: number): number {
     return min + this.random() * (max - min);
-  }
-
-  private corners (): Chunk['corners'] {
-    const count = Math.floor(this.between(4, 8));
-    return Array.from({ length: count }, (_, i) => {
-      const angle = (i + this.between(-0.3, 0.3)) / count * Math.PI * 2;
-      const reach = this.between(0.35, 0.6);
-      return [Math.cos(angle) * reach, Math.sin(angle) * reach * 0.8];
-    });
   }
 }

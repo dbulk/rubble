@@ -1,9 +1,9 @@
-import type { Blast, Chunk, Debris, Dust } from './debris.ts';
-import {
-  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Brick, type Game
-} from './game.ts';
+import { BRICK_HEIGHT, BRICK_WIDTH, type Brick } from './bricks.ts';
+import type { Blast, Debris, Dust } from './debris.ts';
+import { BALL_SIZE, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Game } from './game.ts';
 import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
+import type { Chunk } from './rubble.ts';
 import { drawScenery } from './scenery.ts';
 import { SIGN_SIZE, drawSigns } from './signs.ts';
 import { DUST_SIZE, STONE, VARIANTS, drawSprites, makeCanvas } from './sprites.ts';
@@ -15,14 +15,14 @@ const BALL_TURN = 24; // how far it moves up or down for each radian it turns
 const ACTIVE_SIZE = 22; // the signs along the bottom for what's on
 const MAX_SPARES = 5; // drawn one by one, before it turns to a number
 
-/** The name of a powerup, rising from where it was caught. Age runs from 0 to 1, when it's gone. */
+/** What was caught, rising from where that was. Age runs from 0 to 1, when it's gone. */
 export interface Callout { readonly text: string, readonly x: number, age: number }
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly scenery = makeCanvas(WIDTH, HEIGHT);
-  private readonly signs = drawSigns();
+  readonly signs = drawSigns();
   private readonly sprites = drawSprites();
   private sceneryLevel = 0; // the level it was drawn for
 
@@ -30,7 +30,7 @@ export class Renderer {
     ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, { chunks, dust, blasts }: Debris, callout?: Callout): void {
+  draw (game: Game, { chunks, dust, blasts }: Debris, name?: Callout, gain?: Callout): void {
     const { context } = this;
     if (this.sceneryLevel !== game.level) {
       this.sceneryLevel = game.level;
@@ -41,6 +41,7 @@ export class Renderer {
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
     dust.forEach((puff) => { this.drawDust(puff); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
+    game.rubble.forEach((piece) => { this.drawChunk(piece); });
     blasts.forEach((blast) => { this.drawBlast(blast); });
     this.drawActive(game);
     const { paddleWidth } = game;
@@ -66,20 +67,22 @@ export class Renderer {
         }
       }
     }
-    if (callout !== undefined) {
-      this.drawCallout(callout);
+    if (gain !== undefined) {
+      this.drawCallout(gain, 15, '#ffd76a', 10);
+    }
+    if (name !== undefined) {
+      this.drawCallout(name, 18, '#fff', 30);
     }
   }
 
-  /** Behind everything that moves. The balls are the spare ones, as the one in play is on the field. */
-  private drawStatus ({ score, level, balls }: Game): void {
+  /** Behind everything that moves. The money is a button over the top left corner. The balls are the spare ones, as the one in play is on the field. */
+  private drawStatus ({ level, balls }: Game): void {
     const { context } = this;
     context.save();
     context.globalAlpha = 0.75;
     context.fillStyle = '#f1efe9';
     context.font = '600 22px system-ui, sans-serif';
     context.textBaseline = 'middle';
-    context.fillText(String(score), STATUS_MARGIN, STATUS_MIDDLE);
     context.textAlign = 'center';
     context.fillText(`Level ${level}`, WIDTH / 2, STATUS_MIDDLE);
     const spares = balls - 1;
@@ -181,20 +184,20 @@ export class Renderer {
     context.restore();
   }
 
-  private drawCallout ({ text, x, age }: Callout): void {
+  private drawCallout ({ text, x, age }: Callout, size: number, color: string, above: number): void {
     const { context } = this;
     context.save();
     context.globalAlpha = Math.min(1, 3 * (1 - age));
-    context.font = '700 18px system-ui, sans-serif';
+    context.font = `700 ${size}px system-ui, sans-serif`;
     context.textAlign = 'center';
     const reach = context.measureText(text).width / 2 + 6;
     const middle = Math.min(WIDTH - reach, Math.max(reach, x));
-    const y = PADDLE_TOP - 28 - 24 * age;
+    const y = PADDLE_TOP - above - 24 * age;
     context.lineJoin = 'round';
     context.lineWidth = 4;
     context.strokeStyle = '#1d1a1f';
     context.strokeText(text, middle, y);
-    context.fillStyle = '#fff';
+    context.fillStyle = color;
     context.fillText(text, middle, y);
     context.restore();
   }

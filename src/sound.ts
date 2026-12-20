@@ -3,7 +3,7 @@ import { load, save } from './storage.ts';
 
 const VOLUME = 0.08;
 
-type Sounds = GameEvent['type'];
+type Sounds = GameEvent['type'] | 'buy';
 
 // Those with an end pitch slide to it
 const tones: Record<Exclude<Sounds, keyof typeof crunches>, { pitch: number, end?: number, seconds: number }> = {
@@ -11,6 +11,9 @@ const tones: Record<Exclude<Sounds, keyof typeof crunches>, { pitch: number, end
   paddle: { pitch: 330, seconds: 0.06 },
   lost: { pitch: 110, seconds: 0.4 },
   cleared: { pitch: 660, seconds: 0.35 },
+  level: { pitch: 330, end: 660, seconds: 0.15 },
+  catch: { pitch: 1180, seconds: 0.025 },
+  buy: { pitch: 660, end: 1320, seconds: 0.12 },
   stick: { pitch: 180, seconds: 0.08 },
   net: { pitch: 160, end: 420, seconds: 0.2 },
   good: { pitch: 440, end: 990, seconds: 0.18 },

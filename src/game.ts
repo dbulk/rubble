@@ -1,6 +1,8 @@
-import { LEVELS } from './levels.ts';
-import { Drops, POWERUPS, type PowerupType } from './powerups.ts';
-import type { Random } from './random.ts';
+import { BRICK_HEIGHT, BRICK_WIDTH, build, type Brick } from './bricks.ts';
+import { BAD_TYPES, POWERUPS, type PowerupType } from './powerups.ts';
+import { shuffle, type Random } from './random.ts';
+import { crumble, fall, type Rubble } from './rubble.ts';
+import { Shop, type Ware } from './shop.ts';
 
 export const WIDTH = 600;
 export const HEIGHT = 640;
@@ -10,8 +12,6 @@ export const LONG_PADDLE_WIDTH = 144;
 export const SHORT_PADDLE_WIDTH = 64;
 export const PADDLE_HEIGHT = 14;
 export const PADDLE_TOP = HEIGHT - 44;
-export const BRICK_WIDTH = 50;
-export const BRICK_HEIGHT = 24;
 export const BALLS = 3;
 export const NET_TOP = HEIGHT - 6;
 
@@ -23,15 +23,10 @@ const MAX_BOUNCE = Math.PI / 3;
 const SPREAD = Math.PI / 9; // between the balls that one splits into
 const MAX_IN_PLAY = 15;
 const MAX_LAUNCH = Math.PI / 8;
-const TOP_ROWS = 2; // left empty above the bricks
-const HIT_SCORE = 10;
 const SLOW_PACE = 0.7;
 const FAST_PACE = 1.25;
 const FALL_SPEED = 150;
 const DROP_REACH = 9; // from the middle of a falling powerup to where it can be caught
-
-/** x and y are the top left corner. Strength is the hits it started with, and left is how many remain. */
-export interface Brick { readonly x: number, readonly y: number, readonly strength: number, left: number }
 
 /** A held ball sits on the paddle, this far from its middle, and already has the velocity it will leave with */
 export interface Ball { x: number, y: number, vx: number, vy: number, held: boolean, offset: number }
@@ -40,39 +35,32 @@ export interface Ball { x: number, y: number, vx: number, vy: number, held: bool
 export interface Falling { readonly type: PowerupType, readonly x: number, y: number }
 
 export type GameEvent =
-  | { type: 'wall' | 'paddle' | 'lost' | 'cleared' | 'stick' | 'net' }
+  | { type: 'wall' | 'paddle' | 'lost' | 'stick' | 'net' }
+  | { type: 'cleared' } // the last brick broke, and its rubble is still falling
+  | { type: 'level' } // that has landed, and the next level is up
+  | { type: 'catch', value: number }
   | { type: 'crack' | 'break', brick: Brick }
   | { type: 'blast', x: number, y: number } // from its middle
   | { type: 'good' | 'bad', powerup: PowerupType };
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-function build (level: number): Brick[] {
-  return LEVELS[(level - 1) % LEVELS.length].flatMap((row, y) => [...row].flatMap((cell, x) => {
-    const strength = Number(cell);
-    return strength === 0
-      ? []
-      : [{ x: x * BRICK_WIDTH, y: (y + TOP_ROWS) * BRICK_HEIGHT, strength, left: strength }];
-  }));
-}
-
 /** The rules and physics. Ball and paddle positions are centers, in field units; time is in seconds. */
 export class Game {
-  score = 0;
   level = 1;
   balls = BALLS; // to lose before the game is over. However many are in play, they count as one.
   paddle = WIDTH / 2;
   bricks = build(1);
   inPlay: Ball[] = [];
   falling: Falling[] = [];
+  rubble: Rubble[] = [];
+  readonly shop = new Shop();
   /** The powerups that are on, with the seconds or uses each has left */
   readonly active = new Map<PowerupType, number>();
-  private readonly drops: Drops;
   private readonly random: Random;
 
   constructor (random: Random) {
     this.random = random;
-    this.drops = new Drops(random);
     this.hold();
   }
 
@@ -94,9 +82,28 @@ export class Game {
     }
   }
 
-  /** Lets go of every ball on the paddle */
+  /** Lets go of every ball on the paddle, if there's anything to hit */
   launch (): void {
-    this.inPlay.forEach((ball) => { ball.held = false; });
+    if (this.bricks.length > 0) {
+      this.inPlay.forEach((ball) => { ball.held = false; });
+    }
+  }
+
+  /** Hides what was bought in the bricks that are left, so it counts from now on. Returns whether there was the money for it. */
+  buy (ware: Ware): boolean {
+    const badBefore = this.shop.bad(this.level);
+    if (!this.shop.buy(ware, this.level)) {
+      return false;
+    }
+    if (ware === 'sorting') {
+      const brick = this.bricks.find(({ hides }) => hides !== undefined && !POWERUPS[hides].good);
+      if (brick !== undefined) {
+        brick.hides = undefined;
+      }
+    } else {
+      this.hide([ware, ...this.pickBad(this.shop.bad(this.level) - badBefore)]);
+    }
+    return true;
   }
 
   /**
@@ -110,6 +117,11 @@ export class Game {
     this.placePaddle(this.paddle + clamp(control, -1, 1) * PADDLE_SPEED * dt);
     const events: GameEvent[] = [];
     this.moveFalling(dt, events);
+    this.moveRubble(dt, events);
+    if (this.bricks.length === 0 && this.rubble.length === 0) {
+      this.startLevel(this.level + 1);
+      events.push({ type: 'level' });
+    }
     if (this.inPlay.some(({ held }) => !held)) { // nothing runs out while every ball waits
       this.runDown(dt);
     }
@@ -139,6 +151,45 @@ export class Game {
       this.take(type);
       events.push({ type: POWERUPS[type].good ? 'good' : 'bad', powerup: type });
     }
+  }
+
+  private moveRubble (dt: number, events: GameEvent[]): void {
+    let value = 0;
+    this.rubble = this.rubble.filter((piece) => {
+      fall(piece, dt);
+      const reach = piece.size / 2;
+      const inside = clamp(piece.x, reach, WIDTH - reach);
+      if (inside !== piece.x) { // off the side walls, so it can always be caught
+        piece.x = inside;
+        piece.vx = -piece.vx;
+      }
+      if (Math.abs(piece.x - this.paddle) < this.paddleWidth / 2 + reach &&
+        piece.y > PADDLE_TOP - reach && piece.y < PADDLE_TOP + PADDLE_HEIGHT + reach) {
+        value += piece.value;
+        return false;
+      }
+      return piece.y < HEIGHT + piece.size;
+    });
+    if (value > 0) {
+      this.shop.earn(value);
+      events.push({ type: 'catch', value });
+    }
+  }
+
+  private startLevel (level: number): void {
+    this.level = level;
+    this.bricks = build(level);
+    this.hide([...this.shop.good, ...this.pickBad(this.shop.bad(level))]);
+  }
+
+  private pickBad (count: number): PowerupType[] {
+    return Array.from({ length: count }, () => BAD_TYPES[Math.floor(this.random() * BAD_TYPES.length)]);
+  }
+
+  /** One to a brick, as far as there are bricks for them */
+  private hide (types: readonly PowerupType[]): void {
+    const free = shuffle(this.bricks.filter(({ hides }) => hides === undefined), this.random);
+    types.slice(0, free.length).forEach((type, i) => { free[i].hides = type; });
   }
 
   private take (type: PowerupType): void {
@@ -266,8 +317,6 @@ export class Game {
     }
     if (this.bricks.length === 0) {
       events.push({ type: 'cleared' });
-      this.level++;
-      this.bricks = build(this.level);
       this.hold();
     }
   }
@@ -281,7 +330,6 @@ export class Game {
   }
 
   private damage (brick: Brick, events: GameEvent[], force: number): void {
-    this.score += HIT_SCORE * force;
     brick.left -= force;
     if (brick.left > 0) {
       events.push({ type: 'crack', brick });
@@ -289,9 +337,9 @@ export class Game {
     }
     events.push({ type: 'break', brick });
     this.bricks = this.bricks.filter((other) => other !== brick);
-    const drop = this.drops.next(this.level);
-    if (drop !== undefined) {
-      this.falling.push({ type: drop, x: brick.x + BRICK_WIDTH / 2, y: brick.y + BRICK_HEIGHT / 2 });
+    this.rubble.push(...crumble(brick, this.random));
+    if (brick.hides !== undefined) {
+      this.falling.push({ type: brick.hides, x: brick.x + BRICK_WIDTH / 2, y: brick.y + BRICK_HEIGHT / 2 });
     }
   }
 
