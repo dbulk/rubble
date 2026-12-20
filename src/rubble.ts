@@ -7,7 +7,7 @@ const MIN_SIZE = 9;
 const MAX_SIZE = 17;
 
 // In dollars, by strength, for catching every piece. Harder bricks pay more for each hit they take.
-export const WORTH: Readonly<Record<number, number>> = { 1: 10, 2: 25, 3: 50 };
+export const WORTH: Readonly<Record<number, number>> = { 1: 10, 2: 25, 3: 50, 4: 80, 5: 120 };
 
 /** A bit of broken brick. x and y are its middle, and the corners go around it, at a size of 1. */
 export interface Chunk {
