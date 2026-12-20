@@ -2,6 +2,7 @@ import type { Chunk } from './debris.ts';
 import {
   BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type Brick, type Game
 } from './game.ts';
+import { drawScenery } from './scenery.ts';
 
 const RESOLUTION = 2; // canvas pixels per field unit, to stay sharp on dense screens
 
@@ -21,29 +22,35 @@ const CRACKS = [
   [[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5]]
 ];
 
+function makeCanvas (): { canvas: HTMLCanvasElement, context: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH * RESOLUTION;
+  canvas.height = HEIGHT * RESOLUTION;
+  const context = canvas.getContext('2d');
+  if (context === null) {
+    throw new Error('This browser has no 2D canvas');
+  }
+  context.scale(RESOLUTION, RESOLUTION);
+  return { canvas, context };
+}
+
 export class Renderer {
-  readonly canvas = document.createElement('canvas');
+  readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
-  private readonly sky: CanvasGradient;
+  private readonly scenery = makeCanvas();
+  private sceneryLevel = 0; // the level it was drawn for
 
   constructor () {
-    this.canvas.width = WIDTH * RESOLUTION;
-    this.canvas.height = HEIGHT * RESOLUTION;
-    const context = this.canvas.getContext('2d');
-    if (context === null) {
-      throw new Error('This browser has no 2D canvas');
-    }
-    context.scale(RESOLUTION, RESOLUTION);
-    this.context = context;
-    this.sky = context.createLinearGradient(0, 0, 0, HEIGHT);
-    this.sky.addColorStop(0, '#1d2b3f');
-    this.sky.addColorStop(1, '#5a4152');
+    ({ canvas: this.canvas, context: this.context } = makeCanvas());
   }
 
   draw (game: Game, chunks: readonly Chunk[]): void {
     const { context } = this;
-    context.fillStyle = this.sky;
-    context.fillRect(0, 0, WIDTH, HEIGHT);
+    if (this.sceneryLevel !== game.level) {
+      this.sceneryLevel = game.level;
+      drawScenery(this.scenery.context, game.level);
+    }
+    context.drawImage(this.scenery.canvas, 0, 0, WIDTH, HEIGHT);
     this.drawStatus(game);
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });

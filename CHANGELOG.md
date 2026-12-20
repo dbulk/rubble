@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Score, level and spare balls are drawn in the scene, with the balls as icons
+- Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
 
 ## v0.0.1 - 2026-12-20
 
