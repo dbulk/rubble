@@ -3,11 +3,21 @@ import { load, save } from './storage.ts';
 
 const VOLUME = 0.08;
 
-const tones: Record<GameEvent, { pitch: number, seconds: number }> = {
-  right: { pitch: 459, seconds: 0.06 },
-  wrong: { pitch: 160, seconds: 0.15 },
-  won: { pitch: 690, seconds: 0.3 }
+type Sounds = GameEvent['type'];
+
+const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, seconds: number }> = {
+  wall: { pitch: 226, seconds: 0.03 },
+  paddle: { pitch: 330, seconds: 0.06 },
+  lost: { pitch: 110, seconds: 0.4 },
+  cleared: { pitch: 660, seconds: 0.35 }
 };
+
+// Stone is a burst of noise that dies away, with everything above the pitch taken off
+const crunches = {
+  crack: { pitch: 2400, seconds: 0.08 },
+  break: { pitch: 1100, seconds: 0.22 }
+};
+const CRUNCH_VOLUME = 0.5;
 
 export class Sound {
   muted = load('muted') === true;
@@ -26,16 +36,34 @@ export class Sound {
     save('muted', this.muted);
   }
 
-  play (event: GameEvent): void {
+  play (type: Sounds): void {
     const volume = this.hostVolume ?? (this.muted ? 0 : 1);
     if (volume === 0 || this.context === undefined) {
       return;
     }
-    const { pitch, seconds } = tones[event];
+    if (type === 'crack' || type === 'break') {
+      this.crunch(this.context, crunches[type], volume);
+      return;
+    }
+    const { pitch, seconds } = tones[type];
     const oscillator = new OscillatorNode(this.context, { type: 'square', frequency: pitch });
     const gain = new GainNode(this.context, { gain: VOLUME * volume });
     oscillator.connect(gain).connect(this.context.destination);
     oscillator.start();
     oscillator.stop(this.context.currentTime + seconds);
+  }
+
+  private crunch (context: AudioContext, { pitch, seconds }: { pitch: number, seconds: number }, volume: number): void {
+    const { sampleRate } = context;
+    const buffer = new AudioBuffer({ length: Math.ceil(seconds * sampleRate), sampleRate });
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 2;
+    }
+    const noise = new AudioBufferSourceNode(context, { buffer });
+    const filter = new BiquadFilterNode(context, { type: 'lowpass', frequency: pitch });
+    const gain = new GainNode(context, { gain: CRUNCH_VOLUME * volume });
+    noise.connect(filter).connect(gain).connect(context.destination);
+    noise.start();
   }
 }

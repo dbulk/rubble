@@ -21,7 +21,7 @@ export default `
 [hidden] { display: none !important; }
 
 /* As wide as the window leaves it tall */
-.page { width: min(100%, max(200px, 100dvh - 100px), 560px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(200px, (100dvh - 104px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -53,11 +53,17 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 h2 { margin: 4px 0 8px; font-size: 20px; }
-dialog p { margin: 0 0 18px; }
+dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
 /* This game */
-.time { margin: 8px 0; font-variant-numeric: tabular-nums; }
-.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.board button { aspect-ratio: 1; padding: 0; font-size: 32px; }
-.covered button { color: transparent; }
+.status { display: flex; justify-content: space-between; margin: 8px 0; font-variant-numeric: tabular-nums; }
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.playing canvas { cursor: none; }
 `;
