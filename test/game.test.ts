@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BRICK_HEIGHT, BRICK_WIDTH } from '../src/bricks.ts';
 import {
-  BALLS, BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent
+  BALLS, BALL_SIZE, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent
 } from '../src/game.ts';
 import { LEVELS } from '../src/levels.ts';
 import { seeded } from '../src/random.ts';
+import { WARES } from '../src/shop.ts';
 
 const STEP = 1 / 240;
 
@@ -29,7 +31,7 @@ function next (game: Game): GameEvent[] {
 
 const types = (events: GameEvent[]): string[] => events.map(({ type }) => type);
 
-/** Plays by staying under the ball, at some part of the paddle to vary the angle */
+/** Plays by staying under the ball, at some part of the paddle to vary the angle, and buys whatever it can */
 function autoplay (seed: number, steps: number): { game: Game, events: GameEvent[] } {
   const random = seeded(seed);
   const game = new Game(random);
@@ -37,6 +39,7 @@ function autoplay (seed: number, steps: number): { game: Game, events: GameEvent
   let aim = 0;
   for (let i = 0; i < steps; i++) {
     game.launch();
+    WARES.forEach((ware) => { game.buy(ware); });
     const coming = game.inPlay.filter(({ vy }) => vy > 0);
     const ball = (coming.length > 0 ? coming : game.inPlay).reduce((lowest, other) => other.y > lowest.y ? other : lowest);
     game.placePaddle(ball.x + aim * game.paddleWidth);
@@ -107,9 +110,16 @@ test('a brick takes as many hits as its strength, and the last one clears the le
   next(game);
   Object.assign(game.inPlay[0], { x: 325, y: 350, vx: 0, vy: -400 });
   assert.deepEqual(types(next(game)), ['break', 'cleared']);
-  assert.equal(game.score, 20);
-  assert.equal(game.level, 2);
   assert.ok(game.inPlay[0].held);
+  game.launch();
+  assert.ok(game.inPlay[0].held, 'nothing to launch at yet');
+  game.placePaddle(0);
+  let events: GameEvent[] = [];
+  while (!types(events).includes('level')) {
+    events = next(game);
+  }
+  assert.equal(game.rubble.length, 0);
+  assert.equal(game.level, 2);
   assert.ok(game.bricks.length > 0);
 });
 
@@ -146,5 +156,5 @@ test('levels can be cleared, and go on past the last', () => {
 test('the same seed and moves always give the same game', () => {
   const [first, again] = [autoplay(7, 20_000), autoplay(7, 20_000)];
   assert.deepEqual(first.game.inPlay[0], again.game.inPlay[0]);
-  assert.equal(first.game.score, again.game.score);
+  assert.equal(first.game.shop.earned, again.game.shop.earned);
 });

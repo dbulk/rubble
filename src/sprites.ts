@@ -1,4 +1,5 @@
-import { BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, LONG_PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH, SHORT_PADDLE_WIDTH } from './game.ts';
+import { BRICK_HEIGHT, BRICK_WIDTH } from './bricks.ts';
+import { BALL_SIZE, LONG_PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH, SHORT_PADDLE_WIDTH } from './game.ts';
 import { seeded, type Random } from './random.ts';
 
 type Point = readonly [x: number, y: number];

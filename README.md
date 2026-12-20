@@ -1,6 +1,6 @@
 # Rubble
 
-Knock down every brick with a wrecking ball. Mouse, touch or keyboard.
+Knock down every brick with a wrecking ball, catch the rubble, and spend it on powerups. Mouse, touch or keyboard.
 
 ![Rubble](screenshot.webp)
 
@@ -12,7 +12,7 @@ Unzip the [latest release](https://github.com/dbulk/rubble/releases/latest) into
 <iframe src="/rubble/" title="Rubble" width="100%" height="700"></iframe>
 ```
 
-It fits whatever size the frame is. The best score and sound setting are kept in `localStorage`, under keys starting with `rubble:`.
+It fits whatever size the frame is. The most money earned in a game and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
 
 ### Volume
 

@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- Some bricks drop a powerup, and there's no telling which. Catch the round ones: long beam, slow, multiball, magnet, safety net, heavy ball, dynamite and extra ball. Dodge the diamonds: short beam and fast
-- Score, level and spare balls are drawn in the scene, with the balls as icons
+- Catch the rubble that falls from broken bricks for money, which replaces points. Bigger pieces and harder bricks are worth more, and your best is the most you've earned in a game
+- Spend it on powerups in the shop, between levels or any time by tapping your money or pressing B. Each one you buy is hidden in every level from then on, and every third brings a bad one along. Sorting gets rid of bad ones
+- Catch the round ones: long beam, slow, multiball, magnet, safety net, heavy ball, dynamite and extra ball. Dodge the diamonds: short beam and fast
+- Level and spare balls are drawn in the scene, with the balls as icons
 - Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
 - Bricks are textured sandstone, slate and granite, and break into jagged chunks, grit and dust
 - The paddle is a riveted steel beam and the ball is a wrecking ball that turns as it flies
