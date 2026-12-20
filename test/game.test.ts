@@ -68,6 +68,16 @@ test('the ball rides on the paddle until launched, then goes up', () => {
   assert.ok(game.ball.vy < 0);
 });
 
+test('the ball launches at the same speed on every level', () => {
+  const speeds = [1, 5, 50].map((level) => {
+    const game = new Game(seeded(1));
+    game.level = level;
+    game.launch();
+    return Math.round(Math.hypot(game.ball.vx, game.ball.vy));
+  });
+  assert.equal(new Set(speeds).size, 1);
+});
+
 test('the paddle stays in the field', () => {
   const game = new Game(seeded(1));
   game.placePaddle(-100);

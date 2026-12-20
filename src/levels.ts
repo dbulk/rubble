@@ -1,4 +1,4 @@
-/** Things to knock down, 12 bricks across. Each digit is how many hits a brick takes. After the last they repeat, faster. */
+/** Things to knock down, 12 bricks across. Each digit is how many hits a brick takes. After the last they repeat. */
 export const LEVELS: ReadonlyArray<readonly string[]> = [
   [ // wall
     '111111111111',

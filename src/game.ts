@@ -13,7 +13,6 @@ export const BALLS = 3;
 
 const PADDLE_SPEED = 620;
 const START_SPEED = 460;
-const LEVEL_SPEED_UP = 25;
 const HIT_SPEED_UP = 1.02; // per paddle hit
 const MAX_SPEED = 800;
 const MAX_BOUNCE = Math.PI / 3;
@@ -69,7 +68,7 @@ export class Game {
   launch (): void {
     if (this.held && !this.over) {
       this.held = false;
-      this.aim(Math.min(MAX_SPEED, START_SPEED + LEVEL_SPEED_UP * (this.level - 1)), (this.random() * 2 - 1) * MAX_LAUNCH);
+      this.aim(START_SPEED, (this.random() * 2 - 1) * MAX_LAUNCH);
     }
   }
 
