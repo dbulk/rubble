@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Score, level and spare balls are drawn in the scene, with the balls as icons
+
 ## v0.0.1 - 2026-12-20
 
 First release.
