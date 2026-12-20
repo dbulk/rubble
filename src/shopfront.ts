@@ -4,7 +4,7 @@ import { money } from './money.ts';
 import { POWERUPS, type PowerupType } from './powerups.ts';
 import { WARES, type Ware } from './shop.ts';
 
-/** A button for everything on sale, and what the levels hide so far */
+/** A button for everything on sale, and a hint about what buying does */
 export function drawWares (
   { shop, level }: Game, signs: Record<PowerupType, HTMLCanvasElement>, buy: (ware: Ware) => void
 ): HTMLElement[] {
@@ -24,9 +24,15 @@ export function drawWares (
     button.addEventListener('click', () => { buy(ware); });
     return button;
   });
+  const bad = shop.bad(level);
+  const hint = shop.good.length === 0
+    ? 'What you buy is hidden in the bricks of every level.'
+    : bad === 0
+      ? 'Every third powerup brings a bad one with it.'
+      : `Watch out for ${bad} bad ${bad === 1 ? 'one' : 'ones'} in each level.`;
   return [
     el('p', { className: 'funds', role: 'status' }, `${money(shop.money)} to spend`),
     el('div', { className: 'wares' }, ...wares),
-    el('p', {}, `Each level hides ${shop.good.length} good and ${shop.bad(level)} bad. Every third good one brings a bad one.`)
+    el('p', {}, hint)
   ];
 }

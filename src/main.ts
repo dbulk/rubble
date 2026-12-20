@@ -14,13 +14,12 @@ import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
 const TITLE = 'Rubble';
-const HELP = `Knock down every brick and catch the rubble.
-Spend it on powerups, hidden in the bricks.
-Catch the round signs, dodge the diamonds.
-Move: mouse, touch, A/D or ←/→
-Launch: click, let go or Space
-Shop: tap your money, or B
-Pause: P`;
+const HELP = `Catch rubble to buy powerups.
+Dodge the orange diamonds.
+
+Move: mouse, touch or ←/→
+Launch: click or Space
+Shop: tap your money or B`;
 
 const CALLOUT_SECONDS = 1.1;
 const SAME_CATCH = 0.4; // how far a callout can be gone and still have more added to it
