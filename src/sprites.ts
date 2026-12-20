@@ -1,4 +1,4 @@
-import { BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH } from './game.ts';
+import { BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, LONG_PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH, SHORT_PADDLE_WIDTH } from './game.ts';
 import { seeded, type Random } from './random.ts';
 
 type Point = readonly [x: number, y: number];
@@ -13,7 +13,8 @@ export interface Sprites {
   stone: Record<number, CanvasPattern>
   /** By strength, a soft round puff */
   dust: Record<number, HTMLCanvasElement>
-  paddle: HTMLCanvasElement
+  /** By width */
+  paddles: Record<number, HTMLCanvasElement>
   /** The surface turns as the ball rolls, under shading that stays put */
   ball: { surface: HTMLCanvasElement, shading: HTMLCanvasElement }
 }
@@ -215,8 +216,8 @@ function drawDust (color: string): HTMLCanvasElement {
 }
 
 /** A painted steel beam, riveted, with warning stripes on the ends */
-function drawPaddle (): HTMLCanvasElement {
-  const { canvas, context } = makeCanvas(PADDLE_WIDTH, PADDLE_HEIGHT);
+function drawPaddle (length: number): HTMLCanvasElement {
+  const { canvas, context } = makeCanvas(length, PADDLE_HEIGHT);
   const flange = 3.5;
   const plate = 17;
   const bar = (y: number, height: number, top: string, bottom: string): void => {
@@ -224,23 +225,23 @@ function drawPaddle (): HTMLCanvasElement {
     paint.addColorStop(0, top);
     paint.addColorStop(1, bottom);
     context.fillStyle = paint;
-    context.fillRect(0, y, PADDLE_WIDTH, height);
+    context.fillRect(0, y, length, height);
   };
   context.beginPath();
-  context.roundRect(0, 0, PADDLE_WIDTH, PADDLE_HEIGHT, 1.5);
+  context.roundRect(0, 0, length, PADDLE_HEIGHT, 1.5);
   context.clip();
 
   // The web is set back, in the shadow of the top flange
   bar(flange, PADDLE_HEIGHT - 2 * flange, '#7d3610', '#bd5c20');
   context.fillStyle = '#7d3610';
-  for (let x = plate + 10.5; x < PADDLE_WIDTH - plate; x += 10.25) { // stiffeners
+  for (let x = plate + 10.5; x < length - plate; x += 10.25) { // stiffeners
     context.fillRect(x, flange, 1.2, PADDLE_HEIGHT - 2 * flange);
     context.fillStyle = '#d87a3c';
     context.fillRect(x + 1.2, flange, 0.6, PADDLE_HEIGHT - 2 * flange);
     context.fillStyle = '#7d3610';
   }
 
-  for (const left of [0, PADDLE_WIDTH - plate]) {
+  for (const left of [0, length - plate]) {
     context.save();
     context.beginPath();
     context.rect(left, flange, plate, PADDLE_HEIGHT - 2 * flange);
@@ -258,8 +259,8 @@ function drawPaddle (): HTMLCanvasElement {
   bar(0, flange, '#ffb27a', '#dd6f2a');
   bar(PADDLE_HEIGHT - flange, flange, '#ec8240', '#8f4114');
   context.fillStyle = '#ffd9b8';
-  context.fillRect(0, 0, PADDLE_WIDTH, 0.7);
-  for (let x = 5; x < PADDLE_WIDTH; x += (PADDLE_WIDTH - 10) / 8) { // rivets
+  context.fillRect(0, 0, length, 0.7);
+  for (let x = 5; x < length - 4; x += (length - 10) / Math.round((length - 10) / 10.75)) { // rivets
     for (const y of [flange / 2 + 0.2, PADDLE_HEIGHT - flange / 2]) {
       context.fillStyle = '#7d3610';
       context.beginPath();
@@ -329,7 +330,7 @@ export function drawSprites (): Sprites {
       return pattern;
     }),
     dust: each((strength) => drawDust(STONE[strength].light)),
-    paddle: drawPaddle(),
+    paddles: Object.fromEntries([SHORT_PADDLE_WIDTH, PADDLE_WIDTH, LONG_PADDLE_WIDTH].map((width) => [width, drawPaddle(width)])),
     ball: drawBall()
   };
 }

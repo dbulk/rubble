@@ -5,11 +5,14 @@ const VOLUME = 0.08;
 
 type Sounds = GameEvent['type'];
 
-const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, seconds: number }> = {
+// Those with an end pitch slide to it
+const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, end?: number, seconds: number }> = {
   wall: { pitch: 226, seconds: 0.03 },
   paddle: { pitch: 330, seconds: 0.06 },
   lost: { pitch: 110, seconds: 0.4 },
-  cleared: { pitch: 660, seconds: 0.35 }
+  cleared: { pitch: 660, seconds: 0.35 },
+  good: { pitch: 440, end: 990, seconds: 0.18 },
+  bad: { pitch: 300, end: 120, seconds: 0.25 }
 };
 
 // Stone is a burst of noise that dies away, with everything above the pitch taken off
@@ -45,10 +48,11 @@ export class Sound {
       this.crunch(this.context, crunches[type], volume);
       return;
     }
-    const { pitch, seconds } = tones[type];
+    const { pitch, end = pitch, seconds } = tones[type];
     const oscillator = new OscillatorNode(this.context, { type: 'square', frequency: pitch });
     const gain = new GainNode(this.context, { gain: VOLUME * volume });
     oscillator.connect(gain).connect(this.context.destination);
+    oscillator.frequency.linearRampToValueAtTime(end, this.context.currentTime + seconds);
     oscillator.start();
     oscillator.stop(this.context.currentTime + seconds);
   }

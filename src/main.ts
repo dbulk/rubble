@@ -3,18 +3,21 @@ import { el, reducedMotion } from './dom.ts';
 import { Game, WIDTH, type GameEvent } from './game.ts';
 import { onHostVolume } from './host.ts';
 import { Keys } from './input.ts';
+import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
-import { Renderer } from './renderer.ts';
+import { Renderer, type Callout } from './renderer.ts';
 import { Sound } from './sound.ts';
 import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
 const TITLE = 'Rubble';
 const HELP = `Knock down every brick.
+Catch the round signs, dodge the diamonds.
 Move: mouse, touch, A/D or ←/→
 Launch: click, let go or Space
 Pause: P`;
 
+const CALLOUT_SECONDS = 1.1;
 const STEP = 1 / 240;
 const MAX_FRAME = 0.1; // after a hiccup, carry on from where play was instead of catching up
 
@@ -26,6 +29,7 @@ class GameElement extends HTMLElement {
   private lastFrame = 0;
   private unplayed = 0; // seconds of real time not yet stepped through
 
+  private callout: Callout | undefined;
   private readonly debris = new Debris(Math.random);
   private readonly keys = new Keys();
   private readonly renderer = new Renderer();
@@ -146,6 +150,9 @@ class GameElement extends HTMLElement {
       this.game.step(STEP, this.keys.control).forEach((event) => { this.react(event); });
     }
     this.debris.step(elapsed);
+    if (this.callout !== undefined && (this.callout.age += elapsed / CALLOUT_SECONDS) >= 1) {
+      this.callout = undefined;
+    }
     this.draw();
     if (this.game.over) {
       this.showResult();
@@ -156,6 +163,9 @@ class GameElement extends HTMLElement {
 
   private react (event: GameEvent): void {
     this.sound.play(event.type);
+    if ('powerup' in event) {
+      this.callout = { text: POWERUPS[event.powerup].name, x: this.game.paddle, age: 0 };
+    }
     if ('brick' in event && !reducedMotion()) {
       this.debris.add(event.brick, event.type === 'break' ? 26 : 6);
     }
@@ -163,7 +173,7 @@ class GameElement extends HTMLElement {
 
   private draw (): void {
     const { game } = this;
-    this.renderer.draw(game, this.debris);
+    this.renderer.draw(game, this.debris, this.callout);
     const label = `Bricks, with a ball and paddle below. Score ${game.score}, level ${game.level}, balls ${game.balls}`;
     if (this.renderer.canvas.ariaLabel !== label) {
       this.renderer.canvas.ariaLabel = label;

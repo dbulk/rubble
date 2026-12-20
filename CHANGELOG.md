@@ -2,10 +2,12 @@
 
 ## Unreleased
 
+- Some bricks drop a powerup, and there's no telling which. Catch the round ones: long beam, slow and extra ball. Dodge the diamonds: short beam and fast
 - Score, level and spare balls are drawn in the scene, with the balls as icons
 - Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
 - Bricks are textured sandstone, slate and granite, and break into jagged chunks, grit and dust
 - The paddle is a riveted steel beam and the ball is a wrecking ball that turns as it flies
+- The ball starts at the same speed on every level
 
 ## v0.0.1 - 2026-12-20
 
