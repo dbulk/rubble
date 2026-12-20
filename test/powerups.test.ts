@@ -11,7 +11,7 @@ function playing (): Game {
   const game = new Game(seeded(1));
   game.launch();
   game.bricks = [{ x: 0, y: 48, strength: 1, left: 1 }];
-  Object.assign(game.ball, { x: WIDTH / 2, vx: 0, vy: -460 });
+  Object.assign(game.inPlay[0], { x: WIDTH / 2, vx: 0, vy: -460 });
   return game;
 }
 
@@ -83,9 +83,9 @@ test('slow and fast change how far the ball goes', () => {
     if (type !== undefined) {
       give(game, type);
     }
-    const { y } = game.ball;
+    const { y } = game.inPlay[0];
     run(game, 0.2);
-    return y - game.ball.y;
+    return y - game.inPlay[0].y;
   };
   assert.ok(distance('slow') < distance());
   assert.ok(distance('fast') > distance());
@@ -102,9 +102,62 @@ test('losing a ball ends everything that was on or falling', () => {
   const game = playing();
   give(game, 'long');
   game.falling.push({ type: 'slow', x: 20, y: 100 });
-  Object.assign(game.ball, { x: 10, y: HEIGHT - 5, vx: 0, vy: 400 });
+  Object.assign(game.inPlay[0], { x: 10, y: HEIGHT - 5, vx: 0, vy: 400 });
   run(game, 0.2);
   assert.equal(game.balls, BALLS - 1);
   assert.equal(game.active.size, 0);
   assert.deepEqual(game.falling, []);
+});
+
+test('multiball splits each ball in three, up to a limit, and only the last one lost counts', () => {
+  const game = playing();
+  give(game, 'multi');
+  assert.equal(game.inPlay.length, 3);
+  assert.equal(new Set(game.inPlay.map(({ vx }) => Math.round(vx))).size, 3);
+  assert.ok(game.inPlay.every(({ vx, vy }) => vy < 0 && Math.abs(vy) > 200 && Math.round(Math.hypot(vx, vy)) === 460));
+  give(game, 'multi');
+  give(game, 'multi');
+  assert.equal(game.inPlay.length, 15);
+
+  game.inPlay = game.inPlay.slice(0, 2);
+  for (const left of [BALLS, BALLS - 1]) {
+    Object.assign(game.inPlay[0], { x: 10, y: HEIGHT + 10, vx: 0, vy: 400 });
+    if (left === BALLS) {
+      Object.assign(game.inPlay[1], { x: 300, y: 300, vx: 0, vy: -400 });
+    }
+    run(game, 0.1);
+    assert.equal(game.balls, left);
+    assert.equal(game.inPlay.length, 1);
+  }
+});
+
+test('the magnet holds the ball where it landed until it is let go, five times', () => {
+  const game = playing();
+  give(game, 'magnet');
+  for (let i = 0; i < 5; i++) {
+    Object.assign(game.inPlay[0], { x: game.paddle + 30, y: PADDLE_TOP - 10, vx: 0, vy: 400 });
+    run(game, 0.1);
+    assert.ok(game.inPlay[0].held);
+    game.placePaddle(200);
+    assert.equal(game.inPlay[0].x, 230);
+    game.placePaddle(WIDTH);
+    assert.ok(game.inPlay[0].x <= WIDTH);
+    game.placePaddle(WIDTH / 2);
+    game.launch();
+    run(game, 0.1);
+    assert.ok(game.inPlay[0].y < PADDLE_TOP - 20 && game.inPlay[0].vx > 0);
+  }
+  Object.assign(game.inPlay[0], { x: game.paddle, y: PADDLE_TOP - 10, vx: 0, vy: 400 });
+  run(game, 0.1);
+  assert.ok(!game.inPlay[0].held);
+});
+
+test('the safety net saves a ball once', () => {
+  const game = playing();
+  give(game, 'net');
+  for (const balls of [BALLS, BALLS - 1]) {
+    Object.assign(game.inPlay[0], { x: 10, y: HEIGHT - 30, vx: 0, vy: 400 });
+    run(game, 0.2);
+    assert.equal(game.balls, balls);
+  }
 });

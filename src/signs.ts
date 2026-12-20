@@ -10,7 +10,10 @@ const ICONS: Record<PowerupType, { lines?: string, solid?: string }> = {
   // A snail
   slow: { lines: 'M-8 6H5Q8 6 8 2V-3M8 -3L6 -6M8 -3L10 -6M3.5 1A4.5 4.5 0 1 0 -1 5.5M1 1A2 2 0 1 0 -1 3' },
   fast: { solid: 'M2 -9L-6 1.5H-1L-2.5 9L6 -2.5H1Z' },
-  extra: { lines: 'M-8 0H0M-4 -4V4M3 -4L6 -6V6' }
+  extra: { lines: 'M-8 0H0M-4 -4V4M3 -4L6 -6V6' },
+  multi: { solid: 'M3 -5A3 3 0 1 1 -3 -5A3 3 0 1 1 3 -5ZM-2 4A3 3 0 1 1 -8 4A3 3 0 1 1 -2 4ZM8 4A3 3 0 1 1 2 4A3 3 0 1 1 8 4Z' },
+  magnet: { lines: 'M-5 -7V0A5 5 0 0 0 5 0V-7M-7 -4H-3M3 -4H7' },
+  net: { lines: 'M-8 2Q0 8 8 2M-8 -1V6M8 -1V6', solid: 'M3 -4A3 3 0 1 1 -3 -4A3 3 0 1 1 3 -4Z' }
 };
 
 /** Good ones are round and blue. Bad ones are orange diamonds, like the signs around roadworks. */

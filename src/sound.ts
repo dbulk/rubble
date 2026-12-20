@@ -11,6 +11,8 @@ const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, end?: n
   paddle: { pitch: 330, seconds: 0.06 },
   lost: { pitch: 110, seconds: 0.4 },
   cleared: { pitch: 660, seconds: 0.35 },
+  stick: { pitch: 180, seconds: 0.08 },
+  net: { pitch: 160, end: 420, seconds: 0.2 },
   good: { pitch: 440, end: 990, seconds: 0.18 },
   bad: { pitch: 300, end: 120, seconds: 0.25 }
 };

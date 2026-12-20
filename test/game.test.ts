@@ -37,14 +37,17 @@ function autoplay (seed: number, steps: number): { game: Game, events: GameEvent
   let aim = 0;
   for (let i = 0; i < steps; i++) {
     game.launch();
-    game.placePaddle(game.ball.x + aim * game.paddleWidth);
+    const coming = game.inPlay.filter(({ vy }) => vy > 0);
+    const ball = (coming.length > 0 ? coming : game.inPlay).reduce((lowest, other) => other.y > lowest.y ? other : lowest);
+    game.placePaddle(ball.x + aim * game.paddleWidth);
     const stepped = game.step(STEP, 0);
-    if (stepped.some(({ type }) => type === 'paddle')) {
+    if (stepped.some(({ type }) => type === 'paddle' || type === 'stick')) {
       aim = (random() - 0.5) * 0.9;
     }
     events.push(...stepped);
-    const { x, y } = game.ball;
-    assert.ok(x >= BALL_SIZE / 2 && x <= WIDTH - BALL_SIZE / 2 && y >= BALL_SIZE / 2, 'the ball stays in the field');
+    for (const { x, y } of game.inPlay) {
+      assert.ok(x >= BALL_SIZE / 2 && x <= WIDTH - BALL_SIZE / 2 && y >= BALL_SIZE / 2, 'the balls stay in the field');
+    }
   }
   return { game, events };
 }
@@ -63,9 +66,9 @@ test('the ball rides on the paddle until launched, then goes up', () => {
   const game = new Game(seeded(1));
   game.step(0.1, 1);
   assert.ok(game.paddle > WIDTH / 2);
-  assert.equal(game.ball.x, game.paddle);
+  assert.equal(game.inPlay[0].x, game.paddle);
   game.launch();
-  assert.ok(game.ball.vy < 0);
+  assert.ok(game.inPlay[0].vy < 0);
 });
 
 test('the ball launches at the same speed on every level', () => {
@@ -73,7 +76,7 @@ test('the ball launches at the same speed on every level', () => {
     const game = new Game(seeded(1));
     game.level = level;
     game.launch();
-    return Math.round(Math.hypot(game.ball.vx, game.ball.vy));
+    return Math.round(Math.hypot(game.inPlay[0].vx, game.inPlay[0].vy));
   });
   assert.equal(new Set(speeds).size, 1);
 });
@@ -88,35 +91,35 @@ test('the paddle stays in the field', () => {
 
 test('a brick sends the ball back from the side it was hit on', () => {
   const fromBelow = oneBrick(2);
-  Object.assign(fromBelow.ball, { x: 325, y: 350, vx: 0, vy: -400 });
+  Object.assign(fromBelow.inPlay[0], { x: 325, y: 350, vx: 0, vy: -400 });
   assert.deepEqual(types(next(fromBelow)), ['crack']);
-  assert.equal(fromBelow.ball.vy, 400);
+  assert.equal(fromBelow.inPlay[0].vy, 400);
 
   const fromLeft = oneBrick(2);
-  Object.assign(fromLeft.ball, { x: 270, y: 312, vx: 400, vy: 0 });
+  Object.assign(fromLeft.inPlay[0], { x: 270, y: 312, vx: 400, vy: 0 });
   assert.deepEqual(types(next(fromLeft)), ['crack']);
-  assert.equal(fromLeft.ball.vx, -400);
+  assert.equal(fromLeft.inPlay[0].vx, -400);
 });
 
 test('a brick takes as many hits as its strength, and the last one clears the level', () => {
   const game = oneBrick(2);
-  Object.assign(game.ball, { x: 325, y: 350, vx: 0, vy: -400 });
+  Object.assign(game.inPlay[0], { x: 325, y: 350, vx: 0, vy: -400 });
   next(game);
-  Object.assign(game.ball, { x: 325, y: 350, vx: 0, vy: -400 });
+  Object.assign(game.inPlay[0], { x: 325, y: 350, vx: 0, vy: -400 });
   assert.deepEqual(types(next(game)), ['break', 'cleared']);
   assert.equal(game.score, 20);
   assert.equal(game.level, 2);
-  assert.ok(game.held);
+  assert.ok(game.inPlay[0].held);
   assert.ok(game.bricks.length > 0);
 });
 
 test('where the ball lands on the paddle sets its angle', () => {
   for (const offset of [-40, 0, 40]) {
     const game = oneBrick(1);
-    Object.assign(game.ball, { x: game.paddle + offset, y: PADDLE_TOP - 30, vx: 0, vy: 400 });
+    Object.assign(game.inPlay[0], { x: game.paddle + offset, y: PADDLE_TOP - 30, vx: 0, vy: 400 });
     assert.deepEqual(types(next(game)), ['paddle']);
-    assert.equal(Math.sign(Math.round(game.ball.vx)), Math.sign(offset));
-    assert.ok(game.ball.vy < 0);
+    assert.equal(Math.sign(Math.round(game.inPlay[0].vx)), Math.sign(offset));
+    assert.ok(game.inPlay[0].vy < 0);
   }
 });
 
@@ -125,7 +128,7 @@ test('the game is over once every ball is lost', () => {
   for (let ball = BALLS; ball > 0; ball--) {
     assert.equal(game.balls, ball);
     game.launch();
-    Object.assign(game.ball, { x: 10, y: HEIGHT - 20, vx: 0, vy: 400 });
+    Object.assign(game.inPlay[0], { x: 10, y: HEIGHT - 20, vx: 0, vy: 400 });
     assert.deepEqual(types(next(game)), ['lost']);
   }
   assert.ok(game.over);
@@ -142,6 +145,6 @@ test('levels can be cleared, and go on past the last', () => {
 
 test('the same seed and moves always give the same game', () => {
   const [first, again] = [autoplay(7, 20_000), autoplay(7, 20_000)];
-  assert.deepEqual(first.game.ball, again.game.ball);
+  assert.deepEqual(first.game.inPlay[0], again.game.inPlay[0]);
   assert.equal(first.game.score, again.game.score);
 });
