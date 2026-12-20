@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-12-20
 
 - Catch the rubble that falls from broken bricks for money, which replaces points. Bigger pieces and harder bricks are worth more, and your best is the most you've earned in a game
 - Spend it on powerups in the shop, between levels or any time by tapping your money or pressing B. Each one you buy is hidden in every level from then on, and every third brings a bad one along. Sorting gets rid of bad ones
