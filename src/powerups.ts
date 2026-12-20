@@ -1,6 +1,6 @@
 import type { Random } from './random.ts';
 
-export type PowerupType = 'long' | 'slow' | 'extra' | 'short' | 'fast';
+export type PowerupType = 'long' | 'slow' | 'extra' | 'multi' | 'magnet' | 'net' | 'short' | 'fast';
 
 export interface Powerup {
   readonly name: string
@@ -9,6 +9,8 @@ export interface Powerup {
   readonly weight: number
   /** How long it stays on, if it runs on a clock */
   readonly seconds?: number
+  /** How many times it works, if it's used up instead */
+  readonly uses?: number
   /** Catching one while the other is on turns that off, and does nothing else */
   readonly opposite?: PowerupType
 }
@@ -17,6 +19,9 @@ export const POWERUPS: Readonly<Record<PowerupType, Powerup>> = {
   long: { name: 'Long beam', good: true, weight: 4, seconds: 20, opposite: 'short' },
   slow: { name: 'Slow', good: true, weight: 3, seconds: 12, opposite: 'fast' },
   extra: { name: 'Extra ball', good: true, weight: 1 },
+  multi: { name: 'Multiball', good: true, weight: 4 },
+  magnet: { name: 'Magnet', good: true, weight: 3, uses: 5 },
+  net: { name: 'Safety net', good: true, weight: 3, uses: 1 },
   short: { name: 'Short beam', good: false, weight: 1, seconds: 15, opposite: 'long' },
   fast: { name: 'Fast', good: false, weight: 1, seconds: 12, opposite: 'slow' }
 };

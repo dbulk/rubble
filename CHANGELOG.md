@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Some bricks drop a powerup, and there's no telling which. Catch the round ones: long beam, slow and extra ball. Dodge the diamonds: short beam and fast
+- Some bricks drop a powerup, and there's no telling which. Catch the round ones: long beam, slow, multiball, magnet, safety net and extra ball. Dodge the diamonds: short beam and fast
 - Score, level and spare balls are drawn in the scene, with the balls as icons
 - Every level has its own New Zealand mountains behind the bricks, 50 scenes in all
 - Bricks are textured sandstone, slate and granite, and break into jagged chunks, grit and dust

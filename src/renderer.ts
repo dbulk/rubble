@@ -1,6 +1,6 @@
 import type { Chunk, Debris, Dust } from './debris.ts';
 import {
-  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Brick, type Game
+  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Brick, type Game
 } from './game.ts';
 import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
@@ -44,10 +44,16 @@ export class Renderer {
     this.drawActive(game);
     const { paddleWidth } = game;
     context.drawImage(this.sprites.paddles[paddleWidth], game.paddle - paddleWidth / 2, PADDLE_TOP, paddleWidth, PADDLE_HEIGHT);
+    if (game.active.has('magnet')) {
+      this.drawMagnet(game);
+    }
+    if (game.active.has('net')) {
+      this.drawNet();
+    }
     game.falling.forEach(({ type, x, y }) => { this.drawSign(this.signs[type], x, y, SIGN_SIZE); });
     if (!game.over) {
-      // Turning with its height keeps it still while it sits on the paddle
-      this.drawBall(game.ball.x, game.ball.y, (PADDLE_TOP - BALL_SIZE / 2 - game.ball.y) / BALL_TURN);
+      // Turning with its height keeps a ball still while it sits on the paddle
+      game.inPlay.forEach(({ x, y }) => { this.drawBall(x, y, (PADDLE_TOP - BALL_SIZE / 2 - y) / BALL_TURN); });
     }
     if (callout !== undefined) {
       this.drawCallout(callout);
@@ -86,13 +92,42 @@ export class Renderer {
     const { context } = this;
     let x = STATUS_MARGIN + ACTIVE_SIZE / 2;
     for (const [type, left] of active) {
-      this.drawSign(this.signs[type], x, HEIGHT - 17, ACTIVE_SIZE);
+      const { seconds, uses } = POWERUPS[type];
+      this.drawSign(this.signs[type], x, HEIGHT - 24, ACTIVE_SIZE);
       context.fillStyle = 'rgb(0 0 0 / 0.5)';
-      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 5, ACTIVE_SIZE, 3);
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE, 3);
       context.fillStyle = '#f1efe9';
-      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 5, ACTIVE_SIZE * left / (POWERUPS[type].seconds ?? left), 3);
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE * left / (seconds ?? uses ?? left), 3);
       x += ACTIVE_SIZE + 8;
     }
+  }
+
+  /** A glow along the top of the paddle */
+  private drawMagnet ({ paddle, paddleWidth }: Game): void {
+    const { context } = this;
+    context.save();
+    context.shadowColor = '#4bd0ff';
+    context.shadowBlur = 12;
+    context.fillStyle = '#b5efff';
+    context.fillRect(paddle - paddleWidth / 2, PADDLE_TOP - 1, paddleWidth, 2.5);
+    context.restore();
+  }
+
+  /** Two ropes with a zigzag between them, across the bottom */
+  private drawNet (): void {
+    const { context } = this;
+    const depth = HEIGHT - NET_TOP;
+    context.save();
+    context.strokeStyle = '#ffe27a';
+    context.lineWidth = 1;
+    context.beginPath();
+    for (let x = 0, i = 0; x <= WIDTH; x += depth, i++) {
+      context.lineTo(x, i % 2 === 0 ? NET_TOP : HEIGHT);
+    }
+    context.stroke();
+    context.lineWidth = 2;
+    context.strokeRect(-2, NET_TOP, WIDTH + 4, depth - 1);
+    context.restore();
   }
 
   private drawCallout ({ text, x, age }: Callout): void {
