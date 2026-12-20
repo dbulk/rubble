@@ -157,13 +157,13 @@ class GameElement extends HTMLElement {
   private react (event: GameEvent): void {
     this.sound.play(event.type);
     if ('brick' in event && !reducedMotion()) {
-      this.debris.add(event.brick, event.type === 'break' ? 10 : 3);
+      this.debris.add(event.brick, event.type === 'break' ? 26 : 6);
     }
   }
 
   private draw (): void {
     const { game } = this;
-    this.renderer.draw(game, this.debris.chunks);
+    this.renderer.draw(game, this.debris);
     const label = `Bricks, with a ball and paddle below. Score ${game.score}, level ${game.level}, balls ${game.balls}`;
     if (this.renderer.canvas.ariaLabel !== label) {
       this.renderer.canvas.ariaLabel = label;

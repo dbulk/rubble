@@ -1,50 +1,27 @@
-import type { Chunk } from './debris.ts';
+import type { Chunk, Debris, Dust } from './debris.ts';
 import {
   BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type Brick, type Game
 } from './game.ts';
+import { seeded } from './random.ts';
 import { drawScenery } from './scenery.ts';
-
-const RESOLUTION = 2; // canvas pixels per field unit, to stay sharp on dense screens
+import { DUST_SIZE, STONE, VARIANTS, drawSprites, makeCanvas } from './sprites.ts';
 
 const STATUS_MIDDLE = 25; // in the empty rows above the bricks
 const STATUS_MARGIN = 14;
-
-// By strength: sandstone, slate, granite
-const STONE: Record<number, { face: string, light: string, dark: string }> = {
-  1: { face: '#c9a26b', light: '#e2c28f', dark: '#94713f' },
-  2: { face: '#7d8fa3', light: '#a3b3c4', dark: '#56667a' },
-  3: { face: '#57505f', light: '#7b7285', dark: '#37323d' }
-};
-
-// Across a brick from 0 to 1. The first hit shows the first crack, and so on.
-const CRACKS = [
-  [[0.3, 0], [0.38, 0.35], [0.28, 0.6], [0.42, 1]],
-  [[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5]]
-];
-
-function makeCanvas (): { canvas: HTMLCanvasElement, context: CanvasRenderingContext2D } {
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH * RESOLUTION;
-  canvas.height = HEIGHT * RESOLUTION;
-  const context = canvas.getContext('2d');
-  if (context === null) {
-    throw new Error('This browser has no 2D canvas');
-  }
-  context.scale(RESOLUTION, RESOLUTION);
-  return { canvas, context };
-}
+const BALL_TURN = 24; // how far it moves up or down for each radian it turns
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
-  private readonly scenery = makeCanvas();
+  private readonly scenery = makeCanvas(WIDTH, HEIGHT);
+  private readonly sprites = drawSprites();
   private sceneryLevel = 0; // the level it was drawn for
 
   constructor () {
-    ({ canvas: this.canvas, context: this.context } = makeCanvas());
+    ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, chunks: readonly Chunk[]): void {
+  draw (game: Game, { chunks, dust }: Debris): void {
     const { context } = this;
     if (this.sceneryLevel !== game.level) {
       this.sceneryLevel = game.level;
@@ -53,10 +30,12 @@ export class Renderer {
     context.drawImage(this.scenery.canvas, 0, 0, WIDTH, HEIGHT);
     this.drawStatus(game);
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
+    dust.forEach((puff) => { this.drawDust(puff); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
-    this.drawPaddle(game.paddle - PADDLE_WIDTH / 2);
+    context.drawImage(this.sprites.paddle, game.paddle - PADDLE_WIDTH / 2, PADDLE_TOP, PADDLE_WIDTH, PADDLE_HEIGHT);
     if (!game.over) {
-      this.drawBall(game.ball.x, game.ball.y);
+      // Turning with its height keeps it still while it sits on the paddle
+      this.drawBall(game.ball.x, game.ball.y, (PADDLE_TOP - BALL_SIZE / 2 - game.ball.y) / BALL_TURN);
     }
   }
 
@@ -78,58 +57,52 @@ export class Renderer {
   }
 
   private drawBrick ({ x, y, strength, left }: Brick): void {
+    const variant = Math.floor(seeded(y * WIDTH + x)() * VARIANTS); // the same one every frame
+    this.context.drawImage(this.sprites.bricks[strength][variant][strength - left], x, y, BRICK_WIDTH, BRICK_HEIGHT);
+  }
+
+  /** Spreads as it fades */
+  private drawDust ({ x, y, size, age, strength }: Dust): void {
     const { context } = this;
-    const { face, light, dark } = STONE[strength];
-    const width = BRICK_WIDTH - 2;
-    const height = BRICK_HEIGHT - 2;
+    const scale = size * (0.6 + age) / DUST_SIZE;
     context.save();
-    context.translate(x + 1, y + 1);
-    context.fillStyle = dark;
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = light;
-    context.fillRect(0, 0, width - 2, height - 3);
-    context.fillStyle = face;
-    context.fillRect(2, 2, width - 4, height - 5);
-    context.strokeStyle = '#15121a';
-    context.lineWidth = 2;
-    for (const crack of CRACKS.slice(0, strength - left)) {
-      context.beginPath();
-      crack.forEach(([across, down]) => { context.lineTo(across * width, down * height); });
-      context.stroke();
-    }
+    context.globalAlpha = 0.5 * (1 - age) ** 1.5;
+    context.translate(x, y);
+    context.scale(scale, scale);
+    context.drawImage(this.sprites.dust[strength], -DUST_SIZE / 2, -DUST_SIZE / 2, DUST_SIZE, DUST_SIZE);
     context.restore();
   }
 
-  private drawChunk ({ x, y, angle, size, strength }: Chunk): void {
+  /** Stone with a lit and a dark edge, which stay on the same sides as it tumbles */
+  private drawChunk ({ x, y, angle, size, strength, corners }: Chunk): void {
     const { context } = this;
+    const { light, dark } = STONE[strength];
+    const edge = Math.min(1, size / 8);
+    for (const { fill, offset } of [
+      { fill: dark, offset: edge },
+      { fill: light, offset: -edge },
+      { fill: this.sprites.stone[strength], offset: 0 }
+    ]) {
+      context.save();
+      context.translate(x + offset, y + offset);
+      context.rotate(angle);
+      context.beginPath();
+      corners.forEach(([across, down]) => { context.lineTo(across * size, down * size); });
+      context.fillStyle = fill;
+      context.fill();
+      context.restore();
+    }
+  }
+
+  private drawBall (x: number, y: number, angle = 0): void {
+    const { context, sprites: { ball } } = this;
+    const radius = BALL_SIZE / 2;
     context.save();
     context.translate(x, y);
     context.rotate(angle);
-    context.fillStyle = STONE[strength].face;
-    context.fillRect(-size / 2, -size / 3, size, size * 2 / 3);
+    context.drawImage(ball.surface, -radius, -radius, BALL_SIZE, BALL_SIZE);
+    context.rotate(-angle);
+    context.drawImage(ball.shading, -radius, -radius, BALL_SIZE, BALL_SIZE);
     context.restore();
-  }
-
-  /** A steel beam */
-  private drawPaddle (x: number): void {
-    const { context } = this;
-    context.fillStyle = '#e0762f';
-    context.fillRect(x, PADDLE_TOP, PADDLE_WIDTH, PADDLE_HEIGHT);
-    context.fillStyle = '#a84f18';
-    context.fillRect(x, PADDLE_TOP + 4, PADDLE_WIDTH, PADDLE_HEIGHT - 8);
-  }
-
-  /** A wrecking ball */
-  private drawBall (x: number, y: number): void {
-    const { context } = this;
-    const radius = BALL_SIZE / 2;
-    context.fillStyle = '#f1efe9';
-    context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = '#a9a9b4';
-    context.beginPath();
-    context.arc(x + 1.5, y + 1.5, radius - 2.5, 0, Math.PI * 2);
-    context.fill();
   }
 }
