@@ -32,10 +32,8 @@ class GameElement extends HTMLElement {
   private readonly sound = new Sound();
   private readonly soundButton = this.button('', () => { this.sound.toggle(); this.showSound(); });
   private readonly pauseButton = this.button('Pause', () => { this.pause(); });
-  private readonly status = el('div', { className: 'status' });
   private readonly page = el('div', { className: 'page' },
     el('header', {}, el('h1', {}, TITLE), this.soundButton, this.pauseButton),
-    this.status,
     this.renderer.canvas
   );
 
@@ -44,7 +42,6 @@ class GameElement extends HTMLElement {
   constructor () {
     super();
     this.renderer.canvas.role = 'img';
-    this.renderer.canvas.ariaLabel = 'Bricks, with a ball and paddle below';
     this.attachShadow({ mode: 'open' }).append(el('style', {}, styles), this.page, this.dialog);
     // Play goes on however the dialog was closed, by its button or the Escape key
     this.dialog.addEventListener('close', () => { this.play(); });
@@ -167,9 +164,9 @@ class GameElement extends HTMLElement {
   private draw (): void {
     const { game } = this;
     this.renderer.draw(game, this.debris.chunks);
-    const status = [`Score ${game.score}`, `Level ${game.level}`, `Balls ${game.balls}`];
-    if (this.status.textContent !== status.join('')) {
-      this.status.replaceChildren(...status.map((text) => el('span', {}, text)));
+    const label = `Bricks, with a ball and paddle below. Score ${game.score}, level ${game.level}, balls ${game.balls}`;
+    if (this.renderer.canvas.ariaLabel !== label) {
+      this.renderer.canvas.ariaLabel = label;
     }
   }
 

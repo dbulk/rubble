@@ -5,6 +5,9 @@ import {
 
 const RESOLUTION = 2; // canvas pixels per field unit, to stay sharp on dense screens
 
+const STATUS_MIDDLE = 25; // in the empty rows above the bricks
+const STATUS_MARGIN = 14;
+
 // By strength: sandstone, slate, granite
 const STONE: Record<number, { face: string, light: string, dark: string }> = {
   1: { face: '#c9a26b', light: '#e2c28f', dark: '#94713f' },
@@ -41,12 +44,30 @@ export class Renderer {
     const { context } = this;
     context.fillStyle = this.sky;
     context.fillRect(0, 0, WIDTH, HEIGHT);
+    this.drawStatus(game);
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
     this.drawPaddle(game.paddle - PADDLE_WIDTH / 2);
     if (!game.over) {
       this.drawBall(game.ball.x, game.ball.y);
     }
+  }
+
+  /** Behind everything that moves. The balls are the spare ones, as the one in play is on the field. */
+  private drawStatus ({ score, level, balls }: Game): void {
+    const { context } = this;
+    context.save();
+    context.globalAlpha = 0.75;
+    context.fillStyle = '#f1efe9';
+    context.font = '600 22px system-ui, sans-serif';
+    context.textBaseline = 'middle';
+    context.fillText(String(score), STATUS_MARGIN, STATUS_MIDDLE);
+    context.textAlign = 'center';
+    context.fillText(`Level ${level}`, WIDTH / 2, STATUS_MIDDLE);
+    for (let i = 0; i < balls - 1; i++) {
+      this.drawBall(WIDTH - STATUS_MARGIN - BALL_SIZE / 2 - i * (BALL_SIZE + 8), STATUS_MIDDLE - 1);
+    }
+    context.restore();
   }
 
   private drawBrick ({ x, y, strength, left }: Brick): void {
