@@ -29,7 +29,7 @@ function next (game: Game): GameEvent[] {
 
 const types = (events: GameEvent[]): string[] => events.map(({ type }) => type);
 
-/** Plays by staying under the ball, a bit off center to vary the angle */
+/** Plays by staying under the ball, at some part of the paddle to vary the angle */
 function autoplay (seed: number, steps: number): { game: Game, events: GameEvent[] } {
   const random = seeded(seed);
   const game = new Game(random);
@@ -37,10 +37,10 @@ function autoplay (seed: number, steps: number): { game: Game, events: GameEvent
   let aim = 0;
   for (let i = 0; i < steps; i++) {
     game.launch();
-    game.placePaddle(game.ball.x + aim);
+    game.placePaddle(game.ball.x + aim * game.paddleWidth);
     const stepped = game.step(STEP, 0);
     if (stepped.some(({ type }) => type === 'paddle')) {
-      aim = (random() - 0.5) * PADDLE_WIDTH * 0.9;
+      aim = (random() - 0.5) * 0.9;
     }
     events.push(...stepped);
     const { x, y } = game.ball;
@@ -135,7 +135,7 @@ test('the game is over once every ball is lost', () => {
 
 test('levels can be cleared, and go on past the last', () => {
   const { game, events } = autoplay(1, 600_000);
-  assert.equal(game.balls, BALLS);
+  assert.ok(game.balls >= BALLS);
   assert.ok(game.level > LEVELS.length + 1, `only got to level ${game.level}`);
   assert.equal(events.filter(({ type }) => type === 'cleared').length, game.level - 1);
 });

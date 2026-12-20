@@ -1,19 +1,28 @@
 import type { Chunk, Debris, Dust } from './debris.ts';
 import {
-  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type Brick, type Game
+  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Brick, type Game
 } from './game.ts';
+import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
 import { drawScenery } from './scenery.ts';
+import { SIGN_SIZE, drawSigns } from './signs.ts';
 import { DUST_SIZE, STONE, VARIANTS, drawSprites, makeCanvas } from './sprites.ts';
 
 const STATUS_MIDDLE = 25; // in the empty rows above the bricks
 const STATUS_MARGIN = 14;
 const BALL_TURN = 24; // how far it moves up or down for each radian it turns
 
+const ACTIVE_SIZE = 22; // the signs along the bottom for what's on
+const MAX_SPARES = 5; // drawn one by one, before it turns to a number
+
+/** The name of a powerup, rising from where it was caught. Age runs from 0 to 1, when it's gone. */
+export interface Callout { readonly text: string, readonly x: number, age: number }
+
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly scenery = makeCanvas(WIDTH, HEIGHT);
+  private readonly signs = drawSigns();
   private readonly sprites = drawSprites();
   private sceneryLevel = 0; // the level it was drawn for
 
@@ -21,7 +30,7 @@ export class Renderer {
     ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, { chunks, dust }: Debris): void {
+  draw (game: Game, { chunks, dust }: Debris, callout?: Callout): void {
     const { context } = this;
     if (this.sceneryLevel !== game.level) {
       this.sceneryLevel = game.level;
@@ -32,10 +41,16 @@ export class Renderer {
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
     dust.forEach((puff) => { this.drawDust(puff); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
-    context.drawImage(this.sprites.paddle, game.paddle - PADDLE_WIDTH / 2, PADDLE_TOP, PADDLE_WIDTH, PADDLE_HEIGHT);
+    this.drawActive(game);
+    const { paddleWidth } = game;
+    context.drawImage(this.sprites.paddles[paddleWidth], game.paddle - paddleWidth / 2, PADDLE_TOP, paddleWidth, PADDLE_HEIGHT);
+    game.falling.forEach(({ type, x, y }) => { this.drawSign(this.signs[type], x, y, SIGN_SIZE); });
     if (!game.over) {
       // Turning with its height keeps it still while it sits on the paddle
       this.drawBall(game.ball.x, game.ball.y, (PADDLE_TOP - BALL_SIZE / 2 - game.ball.y) / BALL_TURN);
+    }
+    if (callout !== undefined) {
+      this.drawCallout(callout);
     }
   }
 
@@ -50,9 +65,51 @@ export class Renderer {
     context.fillText(String(score), STATUS_MARGIN, STATUS_MIDDLE);
     context.textAlign = 'center';
     context.fillText(`Level ${level}`, WIDTH / 2, STATUS_MIDDLE);
-    for (let i = 0; i < balls - 1; i++) {
+    const spares = balls - 1;
+    if (spares > MAX_SPARES) {
+      context.textAlign = 'right';
+      context.fillText(`× ${spares}`, WIDTH - STATUS_MARGIN, STATUS_MIDDLE);
+      this.drawBall(WIDTH - STATUS_MARGIN - context.measureText(`× ${spares}`).width - BALL_SIZE, STATUS_MIDDLE - 1);
+    }
+    for (let i = 0; i < spares && spares <= MAX_SPARES; i++) {
       this.drawBall(WIDTH - STATUS_MARGIN - BALL_SIZE / 2 - i * (BALL_SIZE + 8), STATUS_MIDDLE - 1);
     }
+    context.restore();
+  }
+
+  private drawSign (sign: HTMLCanvasElement, x: number, y: number, size: number): void {
+    this.context.drawImage(sign, x - size / 2, y - size / 2, size, size);
+  }
+
+  /** Under the paddle, each with a bar that shrinks as it runs out */
+  private drawActive ({ active }: Game): void {
+    const { context } = this;
+    let x = STATUS_MARGIN + ACTIVE_SIZE / 2;
+    for (const [type, left] of active) {
+      this.drawSign(this.signs[type], x, HEIGHT - 17, ACTIVE_SIZE);
+      context.fillStyle = 'rgb(0 0 0 / 0.5)';
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 5, ACTIVE_SIZE, 3);
+      context.fillStyle = '#f1efe9';
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 5, ACTIVE_SIZE * left / (POWERUPS[type].seconds ?? left), 3);
+      x += ACTIVE_SIZE + 8;
+    }
+  }
+
+  private drawCallout ({ text, x, age }: Callout): void {
+    const { context } = this;
+    context.save();
+    context.globalAlpha = Math.min(1, 3 * (1 - age));
+    context.font = '700 18px system-ui, sans-serif';
+    context.textAlign = 'center';
+    const reach = context.measureText(text).width / 2 + 6;
+    const middle = Math.min(WIDTH - reach, Math.max(reach, x));
+    const y = PADDLE_TOP - 28 - 24 * age;
+    context.lineJoin = 'round';
+    context.lineWidth = 4;
+    context.strokeStyle = '#1d1a1f';
+    context.strokeText(text, middle, y);
+    context.fillStyle = '#fff';
+    context.fillText(text, middle, y);
     context.restore();
   }
 
