@@ -1,6 +1,6 @@
 import type { Random } from './random.ts';
 
-export type PowerupType = 'long' | 'slow' | 'extra' | 'multi' | 'magnet' | 'net' | 'short' | 'fast';
+export type PowerupType = 'long' | 'slow' | 'extra' | 'multi' | 'magnet' | 'net' | 'heavy' | 'dynamite' | 'short' | 'fast';
 
 export interface Powerup {
   readonly name: string
@@ -22,6 +22,8 @@ export const POWERUPS: Readonly<Record<PowerupType, Powerup>> = {
   multi: { name: 'Multiball', good: true, weight: 4 },
   magnet: { name: 'Magnet', good: true, weight: 3, uses: 5 },
   net: { name: 'Safety net', good: true, weight: 3, uses: 1 },
+  heavy: { name: 'Heavy ball', good: true, weight: 2, seconds: 7 },
+  dynamite: { name: 'Dynamite', good: true, weight: 3, uses: 1 },
   short: { name: 'Short beam', good: false, weight: 1, seconds: 15, opposite: 'long' },
   fast: { name: 'Fast', good: false, weight: 1, seconds: 12, opposite: 'slow' }
 };

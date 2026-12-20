@@ -147,7 +147,10 @@ class GameElement extends HTMLElement {
     this.lastFrame = now;
     this.unplayed += elapsed;
     for (; this.unplayed >= STEP; this.unplayed -= STEP) {
-      this.game.step(STEP, this.keys.control).forEach((event) => { this.react(event); });
+      const events = this.game.step(STEP, this.keys.control);
+      // One sound of each kind, however many bricks broke at once
+      new Set(events.map(({ type }) => type)).forEach((type) => { this.sound.play(type); });
+      events.forEach((event) => { this.react(event); });
     }
     this.debris.step(elapsed);
     if (this.callout !== undefined && (this.callout.age += elapsed / CALLOUT_SECONDS) >= 1) {
@@ -162,12 +165,16 @@ class GameElement extends HTMLElement {
   };
 
   private react (event: GameEvent): void {
-    this.sound.play(event.type);
     if ('powerup' in event) {
       this.callout = { text: POWERUPS[event.powerup].name, x: this.game.paddle, age: 0 };
     }
-    if ('brick' in event && !reducedMotion()) {
+    if (reducedMotion()) {
+      return;
+    }
+    if ('brick' in event) {
       this.debris.add(event.brick, event.type === 'break' ? 26 : 6);
+    } else if (event.type === 'blast') {
+      this.debris.addBlast(event.x, event.y);
     }
   }
 

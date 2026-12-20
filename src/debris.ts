@@ -2,6 +2,7 @@ import { BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, type Brick } from './game.ts';
 import type { Random } from './random.ts';
 
 const GRAVITY = 900;
+const BLAST_SECONDS = 0.45;
 const DUST_DRAG = 3; // how fast dust slows in the air
 
 /** The corners go around its middle, at a size of 1 */
@@ -13,10 +14,14 @@ export interface Chunk {
 /** Age runs from 0 to 1, when it's gone */
 export interface Dust { x: number, y: number, vx: number, vy: number, size: number, age: number, life: number, strength: number }
 
+/** A ring of fire spreading from where dynamite went off. Age runs from 0 to 1, when it's gone. */
+export interface Blast { x: number, y: number, age: number }
+
 /** Bits of brick falling off the screen, and dust that hangs. Only for looks: the ball goes straight through them. */
 export class Debris {
   chunks: Chunk[] = [];
   dust: Dust[] = [];
+  blasts: Blast[] = [];
   private readonly random: Random;
 
   constructor (random: Random) {
@@ -55,7 +60,16 @@ export class Debris {
     }
   }
 
+  addBlast (x: number, y: number): void {
+    this.blasts.push({ x, y, age: 0 });
+  }
+
   step (dt: number): void {
+    for (const blast of this.blasts) {
+      blast.age += dt / BLAST_SECONDS;
+    }
+    this.blasts = this.blasts.filter(({ age }) => age < 1);
+
     for (const chunk of this.chunks) {
       chunk.vy += GRAVITY * dt;
       chunk.x += chunk.vx * dt;

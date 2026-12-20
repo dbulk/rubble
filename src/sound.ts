@@ -6,7 +6,7 @@ const VOLUME = 0.08;
 type Sounds = GameEvent['type'];
 
 // Those with an end pitch slide to it
-const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, end?: number, seconds: number }> = {
+const tones: Record<Exclude<Sounds, keyof typeof crunches>, { pitch: number, end?: number, seconds: number }> = {
   wall: { pitch: 226, seconds: 0.03 },
   paddle: { pitch: 330, seconds: 0.06 },
   lost: { pitch: 110, seconds: 0.4 },
@@ -20,7 +20,8 @@ const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, end?: n
 // Stone is a burst of noise that dies away, with everything above the pitch taken off
 const crunches = {
   crack: { pitch: 2400, seconds: 0.08 },
-  break: { pitch: 1100, seconds: 0.22 }
+  break: { pitch: 1100, seconds: 0.22 },
+  blast: { pitch: 420, seconds: 0.7 }
 };
 const CRUNCH_VOLUME = 0.5;
 
@@ -46,7 +47,7 @@ export class Sound {
     if (volume === 0 || this.context === undefined) {
       return;
     }
-    if (type === 'crack' || type === 'break') {
+    if (type === 'crack' || type === 'break' || type === 'blast') {
       this.crunch(this.context, crunches[type], volume);
       return;
     }

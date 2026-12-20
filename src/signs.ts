@@ -13,7 +13,11 @@ const ICONS: Record<PowerupType, { lines?: string, solid?: string }> = {
   extra: { lines: 'M-8 0H0M-4 -4V4M3 -4L6 -6V6' },
   multi: { solid: 'M3 -5A3 3 0 1 1 -3 -5A3 3 0 1 1 3 -5ZM-2 4A3 3 0 1 1 -8 4A3 3 0 1 1 -2 4ZM8 4A3 3 0 1 1 2 4A3 3 0 1 1 8 4Z' },
   magnet: { lines: 'M-5 -7V0A5 5 0 0 0 5 0V-7M-7 -4H-3M3 -4H7' },
-  net: { lines: 'M-8 2Q0 8 8 2M-8 -1V6M8 -1V6', solid: 'M3 -4A3 3 0 1 1 -3 -4A3 3 0 1 1 3 -4Z' }
+  net: { lines: 'M-8 2Q0 8 8 2M-8 -1V6M8 -1V6', solid: 'M3 -4A3 3 0 1 1 -3 -4A3 3 0 1 1 3 -4Z' },
+  // A weight, with a ring to lift it by
+  heavy: { lines: 'M-2.5 -4A2.8 2.8 0 1 1 2.5 -4', solid: 'M-5 -3.5H5L8 7H-8Z' },
+  // A stick with a lit fuse
+  dynamite: { lines: 'M1.5 -2.5Q2 -6 5 -6', solid: 'M-1 -4L4 1L-3.5 8.5L-8.5 3.5ZM7 -9.5L8 -7L10.5 -6L8 -5L7 -2.5L6 -5L4 -6L6 -7Z' }
 };
 
 /** Good ones are round and blue. Bad ones are orange diamonds, like the signs around roadworks. */

@@ -42,6 +42,7 @@ export interface Falling { readonly type: PowerupType, readonly x: number, y: nu
 export type GameEvent =
   | { type: 'wall' | 'paddle' | 'lost' | 'cleared' | 'stick' | 'net' }
   | { type: 'crack' | 'break', brick: Brick }
+  | { type: 'blast', x: number, y: number } // from its middle
   | { type: 'good' | 'bad', powerup: PowerupType };
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
@@ -208,7 +209,12 @@ export class Game {
     ball[axis] += ball[velocity] * dt;
 
     const brick = this.touchedBrick(ball);
-    if (brick !== undefined) {
+    if (brick !== undefined && this.active.has('heavy')) {
+      this.smash(ball, events);
+      if (!this.inPlay.includes(ball)) { // that cleared the level
+        return;
+      }
+    } else if (brick !== undefined) {
       ball[axis] = from;
       ball[velocity] = -ball[velocity];
       this.hit(brick, events);
@@ -242,9 +248,41 @@ export class Game {
     return touched;
   }
 
-  private hit (brick: Brick, events: GameEvent[]): void {
-    this.score += HIT_SCORE;
-    brick.left--;
+  /** Goes straight through everything it touches */
+  private smash (ball: Ball, events: GameEvent[]): void {
+    for (let brick = this.touchedBrick(ball); brick !== undefined; brick = this.touchedBrick(ball)) {
+      this.hit(brick, events, brick.left);
+      if (!this.inPlay.includes(ball)) {
+        return;
+      }
+    }
+  }
+
+  private hit (brick: Brick, events: GameEvent[], force = 1): void {
+    if (this.use('dynamite')) {
+      this.blast(brick, events);
+    } else {
+      this.damage(brick, events, force);
+    }
+    if (this.bricks.length === 0) {
+      events.push({ type: 'cleared' });
+      this.level++;
+      this.bricks = build(this.level);
+      this.hold();
+    }
+  }
+
+  /** Breaks a brick and all those around it, however strong */
+  private blast ({ x, y }: Brick, events: GameEvent[]): void {
+    events.push({ type: 'blast', x: x + BRICK_WIDTH / 2, y: y + BRICK_HEIGHT / 2 });
+    this.bricks
+      .filter((other) => Math.abs(other.x - x) <= BRICK_WIDTH && Math.abs(other.y - y) <= BRICK_HEIGHT)
+      .forEach((other) => { this.damage(other, events, other.left); });
+  }
+
+  private damage (brick: Brick, events: GameEvent[], force: number): void {
+    this.score += HIT_SCORE * force;
+    brick.left -= force;
     if (brick.left > 0) {
       events.push({ type: 'crack', brick });
       return;
@@ -254,12 +292,6 @@ export class Game {
     const drop = this.drops.next(this.level);
     if (drop !== undefined) {
       this.falling.push({ type: drop, x: brick.x + BRICK_WIDTH / 2, y: brick.y + BRICK_HEIGHT / 2 });
-    }
-    if (this.bricks.length === 0) {
-      events.push({ type: 'cleared' });
-      this.level++;
-      this.bricks = build(this.level);
-      this.hold();
     }
   }
 
