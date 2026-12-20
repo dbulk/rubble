@@ -1,12 +1,12 @@
-import { Debris } from './debris.ts';
 import { el, reducedMotion } from './dom.ts';
-import { Game, WIDTH, type GameEvent } from './game.ts';
+import { Effects } from './effects.ts';
+import { Game, WIDTH } from './game.ts';
 import { onHostVolume } from './host.ts';
 import { Keys } from './input.ts';
+import { Loop } from './loop.ts';
 import { money } from './money.ts';
-import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
-import { Renderer, type Callout } from './renderer.ts';
+import { Renderer } from './renderer.ts';
 import { WARES, type Ware } from './shop.ts';
 import { drawWares } from './shopfront.ts';
 import { Sound } from './sound.ts';
@@ -21,24 +21,19 @@ Move: mouse, touch or ←/→
 Launch: click or Space
 Shop: tap your money or B`;
 
-const CALLOUT_SECONDS = 1.1;
-const SAME_CATCH = 0.4; // how far a callout can be gone and still have more added to it
 const DIALOG_DELAY = 400; // ms before its buttons work, as a click or key may have been meant for the ball
-const STEP = 1 / 240;
-const MAX_FRAME = 0.1; // after a hiccup, carry on from where play was instead of catching up
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
 class GameElement extends HTMLElement {
   private game = new Game(seeded(Date.now()));
-  private playing = false;
-  private lastFrame = 0;
-  private unplayed = 0; // seconds of real time not yet stepped through
-
-  private callout: Callout | undefined;
-  private gain: Callout & { value: number } | undefined;
   private dialogOpened = 0;
-  private readonly debris = new Debris(Math.random);
+  private readonly loop = new Loop(
+    (dt) => { this.step(dt); },
+    (elapsed) => { this.effects.step(elapsed); this.draw(); }
+  );
+
+  private readonly effects = new Effects(Math.random);
   private readonly keys = new Keys();
   private readonly renderer = new Renderer();
   private readonly sound = new Sound();
@@ -81,7 +76,7 @@ class GameElement extends HTMLElement {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
-    this.playing = false;
+    this.loop.stop();
   }
 
   /** Hands the volume, from 0 to 1, to whatever is around the game. The game's own sound button goes away. */
@@ -97,7 +92,7 @@ class GameElement extends HTMLElement {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.playing || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!this.loop.running || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     if (event.key === 'p' || event.key === 'P' || event.key === 'b' || event.key === 'B' || event.key === 'Escape') {
@@ -116,14 +111,14 @@ class GameElement extends HTMLElement {
   };
 
   private readonly onPointer = (event: PointerEvent): void => {
-    if (this.playing) {
+    if (this.loop.running) {
       const { left, width } = this.renderer.canvas.getBoundingClientRect();
       this.game.placePaddle((event.clientX - left) / width * WIDTH);
     }
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (this.playing && !onButton(event)) {
+    if (this.loop.running && !onButton(event)) {
       this.game.launch();
     }
   };
@@ -139,68 +134,30 @@ class GameElement extends HTMLElement {
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
     this.setPlaying(true);
-    this.lastFrame = performance.now();
-    this.unplayed = 0;
-    requestAnimationFrame(this.frame);
   }
 
   private readonly pause = (): void => {
-    if (this.playing) {
+    if (this.loop.running) {
       this.showShop('Paused', 'Resume');
     }
   };
 
-  private readonly frame = (now: number): void => {
-    if (!this.playing) {
-      return;
-    }
-    const elapsed = Math.min(MAX_FRAME, Math.max(0, (now - this.lastFrame) / 1000));
-    this.lastFrame = now;
-    this.unplayed += elapsed;
-    let isNewLevel = false;
-    for (; this.unplayed >= STEP && !isNewLevel; this.unplayed -= STEP) {
-      const events = this.game.step(STEP, this.keys.control);
-      // One sound of each kind, however many bricks broke at once
-      new Set(events.map(({ type }) => type)).forEach((type) => { this.sound.play(type); });
-      events.forEach((event) => { this.react(event); });
-      isNewLevel = events.some(({ type }) => type === 'level');
-    }
-    this.debris.step(elapsed);
-    for (const callout of [this.callout, this.gain]) {
-      if (callout !== undefined) {
-        callout.age = Math.min(1, callout.age + elapsed / CALLOUT_SECONDS);
-      }
-    }
-    this.draw();
-    if (this.game.over) {
+  private step (dt: number): void {
+    const { game } = this;
+    const events = game.step(dt, this.keys.control);
+    // One sound of each kind, however many bricks broke at once
+    new Set(events.map(({ type }) => type)).forEach((type) => { this.sound.play(type); });
+    events.forEach((event) => { this.effects.react(event, game, reducedMotion()); });
+    if (game.over) {
       this.showResult();
-    } else if (isNewLevel) {
-      this.showShop(`Level ${this.game.level}`, 'Start');
-    } else {
-      requestAnimationFrame(this.frame);
-    }
-  };
-
-  private react (event: GameEvent): void {
-    if ('powerup' in event) {
-      this.callout = { text: POWERUPS[event.powerup].name, x: this.game.paddle, age: 0 };
-    } else if (event.type === 'catch') {
-      const value = event.value + (this.gain !== undefined && this.gain.age < SAME_CATCH ? this.gain.value : 0);
-      this.gain = { text: `+${money(value)}`, value, x: this.game.paddle, age: 0 };
-    }
-    if (reducedMotion()) {
-      return;
-    }
-    if ('brick' in event) {
-      this.debris.add(event.brick, event.type === 'break' ? 21 : 6);
-    } else if (event.type === 'blast') {
-      this.debris.addBlast(event.x, event.y);
+    } else if (events.some(({ type }) => type === 'level')) {
+      this.showShop(`Level ${game.level}`, 'Start');
     }
   }
 
   private draw (): void {
     const { game } = this;
-    this.renderer.draw(game, this.debris, this.callout, this.gain);
+    this.renderer.draw(game, this.effects);
     this.showMoney();
     const label = `Bricks, with a ball and paddle below. Level ${game.level}, balls ${game.balls}`;
     if (this.renderer.canvas.ariaLabel !== label) {
@@ -245,7 +202,11 @@ class GameElement extends HTMLElement {
   }
 
   private setPlaying (playing: boolean): void {
-    this.playing = playing;
+    if (playing) {
+      this.loop.start();
+    } else {
+      this.loop.stop();
+    }
     this.keys.releaseAll();
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;

@@ -1,12 +1,13 @@
 import { BRICK_HEIGHT, BRICK_WIDTH, type Brick } from './bricks.ts';
-import type { Blast, Debris, Dust } from './debris.ts';
+import { makeCanvas } from './canvas.ts';
+import type { Blast, Callout, Dust, Effects } from './effects.ts';
 import { BALL_SIZE, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Game } from './game.ts';
 import { POWERUPS } from './powerups.ts';
 import { seeded } from './random.ts';
 import type { Chunk } from './rubble.ts';
 import { drawScenery } from './scenery.ts';
 import { SIGN_SIZE, drawSigns } from './signs.ts';
-import { DUST_SIZE, STONE, VARIANTS, drawSprites, makeCanvas } from './sprites.ts';
+import { DUST_SIZE, STONE, VARIANTS, drawSprites } from './sprites.ts';
 
 const STATUS_MIDDLE = 25; // in the empty rows above the bricks
 const STATUS_MARGIN = 14;
@@ -14,9 +15,6 @@ const BALL_TURN = 24; // how far it moves up or down for each radian it turns
 
 const ACTIVE_SIZE = 22; // the signs along the bottom for what's on
 const MAX_SPARES = 5; // drawn one by one, before it turns to a number
-
-/** What was caught, rising from where that was. Age runs from 0 to 1, when it's gone. */
-export interface Callout { readonly text: string, readonly x: number, age: number }
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
@@ -30,7 +28,7 @@ export class Renderer {
     ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, { chunks, dust, blasts }: Debris, name?: Callout, gain?: Callout): void {
+  draw (game: Game, { chunks, dust, blasts, name, gain }: Effects): void {
     const { context } = this;
     if (this.sceneryLevel !== game.level) {
       this.sceneryLevel = game.level;
