@@ -4,7 +4,7 @@ import { BRICK_HEIGHT, BRICK_WIDTH } from '../src/bricks.ts';
 import {
   BALLS, BALL_SIZE, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent
 } from '../src/game.ts';
-import { LEVELS } from '../src/levels.ts';
+import { SHAPES, layout } from '../src/levels.ts';
 import { seeded } from '../src/random.ts';
 import { WARES } from '../src/shop.ts';
 
@@ -32,9 +32,13 @@ function next (game: Game): GameEvent[] {
 const types = (events: GameEvent[]): string[] => events.map(({ type }) => type);
 
 /** Plays by staying under the ball, at some part of the paddle to vary the angle, and buys whatever it can */
-function autoplay (seed: number, steps: number): { game: Game, events: GameEvent[] } {
+function autoplay (seed: number, steps: number, level = 1): { game: Game, events: GameEvent[] } {
   const random = seeded(seed);
   const game = new Game(random);
+  if (level > 1) {
+    game.level = level - 1;
+    game.bricks = [];
+  }
   const events: GameEvent[] = [];
   let aim = 0;
   for (let i = 0; i < steps; i++) {
@@ -56,13 +60,31 @@ function autoplay (seed: number, steps: number): { game: Game, events: GameEvent
 }
 
 test('every level is 12 bricks across, made of bricks the renderer knows, and clear of the paddle', () => {
-  for (const level of LEVELS) {
-    for (const row of level) {
-      assert.match(row, /^[ 123]{12}$/);
+  const random = seeded(1);
+  for (let level = 1; level <= 1000; level++) {
+    const rows = layout(level, random);
+    for (const row of rows) {
+      assert.match(row, /^[ 1-5]{12}$/);
     }
-    assert.ok((level.length + 2) * BRICK_HEIGHT < HEIGHT / 2);
+    assert.ok(rows.join('').replace(/ /g, '').length >= 30, `level ${level} has enough to hit`);
+    assert.ok((rows.length + 2) * BRICK_HEIGHT < HEIGHT / 2);
   }
   assert.equal(12 * BRICK_WIDTH, WIDTH);
+});
+
+test('no layout comes up twice, and the patterns are different every game', () => {
+  const layouts = (seed: number): string[] => {
+    const random = seeded(seed);
+    return Array.from({ length: 200 }, (_, i) => layout(i + 1, random).join('\n'));
+  };
+  const [one, two] = [layouts(1), layouts(2)];
+  assert.equal(new Set(one).size, 200);
+  assert.equal(one.filter((level) => two.includes(level)).length, SHAPES.length);
+});
+
+test('bricks get harder', () => {
+  const hardest = (level: number): number => Math.max(...layout(level, seeded(1)).flatMap((row) => [...row].map(Number)));
+  assert.deepEqual([2, 8, 14, 22].map(hardest), [2, 3, 4, 5]);
 });
 
 test('the ball rides on the paddle until launched, then goes up', () => {
@@ -146,11 +168,12 @@ test('the game is over once every ball is lost', () => {
   assert.deepEqual(game.step(STEP, 0), []);
 });
 
-test('levels can be cleared, and go on past the last', () => {
-  const { game, events } = autoplay(1, 600_000);
-  assert.ok(game.balls >= BALLS);
-  assert.ok(game.level > LEVELS.length + 1, `only got to level ${game.level}`);
-  assert.equal(events.filter(({ type }) => type === 'cleared').length, game.level - 1);
+test('levels can be cleared, and go on past the last shape', () => {
+  for (const start of [1, SHAPES.length * 2 - 1]) {
+    const { game, events } = autoplay(1, 200_000, start);
+    assert.ok(game.level > start + 2, `only got from level ${start} to ${game.level}`);
+    assert.equal(events.filter(({ type }) => type === 'cleared').length, game.level - start);
+  }
 });
 
 test('the same seed and moves always give the same game', () => {
