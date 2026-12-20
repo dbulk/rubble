@@ -1,37 +1,180 @@
-import { shuffle, type Random } from './random.ts';
+import { LEVELS } from './levels.ts';
+import type { Random } from './random.ts';
 
-export const COUNT = 9;
+export const WIDTH = 600;
+export const HEIGHT = 640;
+export const BALL_SIZE = 14;
+export const PADDLE_WIDTH = 96;
+export const PADDLE_HEIGHT = 14;
+export const PADDLE_TOP = HEIGHT - 44;
+export const BRICK_WIDTH = 50;
+export const BRICK_HEIGHT = 24;
+export const BALLS = 3;
 
-export type GameEvent = 'right' | 'wrong' | 'won';
+const PADDLE_SPEED = 620;
+const START_SPEED = 460;
+const LEVEL_SPEED_UP = 25;
+const HIT_SPEED_UP = 1.02; // per paddle hit
+const MAX_SPEED = 800;
+const MAX_BOUNCE = Math.PI / 3;
+const MAX_LAUNCH = Math.PI / 8;
+const TOP_ROWS = 2; // left empty above the bricks
+const HIT_SCORE = 10;
 
-/** The rules: tap the numbers in order. Time is in seconds, and only passes in step(). */
+/** x and y are the top left corner. Strength is the hits it started with, and left is how many remain. */
+export interface Brick { readonly x: number, readonly y: number, readonly strength: number, left: number }
+
+export type GameEvent =
+  | { type: 'wall' | 'paddle' | 'lost' | 'cleared' }
+  | { type: 'crack' | 'break', brick: Brick };
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+function build (level: number): Brick[] {
+  return LEVELS[(level - 1) % LEVELS.length].flatMap((row, y) => [...row].flatMap((cell, x) => {
+    const strength = Number(cell);
+    return strength === 0
+      ? []
+      : [{ x: x * BRICK_WIDTH, y: (y + TOP_ROWS) * BRICK_HEIGHT, strength, left: strength }];
+  }));
+}
+
+/** The rules and physics. Ball and paddle positions are centers, in field units; time is in seconds. */
 export class Game {
-  readonly numbers: readonly number[];
-  next = 1;
-  time = 0;
+  score = 0;
+  level = 1;
+  balls = BALLS; // including the one in play
+  paddle = WIDTH / 2;
+  held = true; // the ball sits on the paddle until launch()
+  bricks = build(1);
+  readonly ball = { x: 0, y: 0, vx: 0, vy: 0 };
+  private readonly random: Random;
 
   constructor (random: Random) {
-    this.numbers = shuffle(Array.from({ length: COUNT }, (_, i) => i + 1), random);
+    this.random = random;
+    this.hold();
   }
 
-  get won (): boolean {
-    return this.next > COUNT;
+  get over (): boolean {
+    return this.balls === 0;
   }
 
-  step (dt: number): void {
-    if (!this.won) {
-      this.time += dt;
+  placePaddle (x: number): void {
+    this.paddle = clamp(x, PADDLE_WIDTH / 2, WIDTH - PADDLE_WIDTH / 2);
+    if (this.held) {
+      this.ball.x = this.paddle;
     }
   }
 
-  tap (number: number): GameEvent | null {
-    if (this.won || number < this.next) {
-      return null;
+  launch (): void {
+    if (this.held && !this.over) {
+      this.held = false;
+      this.aim(Math.min(MAX_SPEED, START_SPEED + LEVEL_SPEED_UP * (this.level - 1)), (this.random() * 2 - 1) * MAX_LAUNCH);
     }
-    if (number !== this.next) {
-      return 'wrong';
+  }
+
+  /**
+   * Moves everything on by dt, which has to be short enough that the ball can't cross a brick in one step.
+   * The control runs from -1 (full speed left) to 1 (full speed right).
+   */
+  step (dt: number, control: number): GameEvent[] {
+    if (this.over) {
+      return [];
     }
-    this.next++;
-    return this.won ? 'won' : 'right';
+    this.placePaddle(this.paddle + clamp(control, -1, 1) * PADDLE_SPEED * dt);
+    const events: GameEvent[] = [];
+    // One direction at a time, so it's clear which side of a brick was hit
+    for (const axis of ['x', 'y'] as const) {
+      if (!this.held) {
+        this.move(axis, dt, events);
+      }
+    }
+    return events;
+  }
+
+  private move (axis: 'x' | 'y', dt: number, events: GameEvent[]): void {
+    const { ball } = this;
+    const velocity = axis === 'x' ? 'vx' : 'vy';
+    const from = ball[axis];
+    ball[axis] += ball[velocity] * dt;
+
+    const brick = this.touchedBrick();
+    if (brick !== undefined) {
+      ball[axis] = from;
+      ball[velocity] = -ball[velocity];
+      this.hit(brick, events);
+      return;
+    }
+    const far = axis === 'x' ? WIDTH - BALL_SIZE / 2 : Infinity; // no floor
+    const inside = clamp(ball[axis], BALL_SIZE / 2, far);
+    if (inside !== ball[axis]) {
+      ball[axis] = inside;
+      ball[velocity] = -ball[velocity];
+      events.push({ type: 'wall' });
+    }
+    if (axis === 'y') {
+      this.meetPaddle(from, events);
+    }
+  }
+
+  private touchedBrick (): Brick | undefined {
+    const { x, y } = this.ball;
+    const reachX = (BRICK_WIDTH + BALL_SIZE) / 2;
+    const reachY = (BRICK_HEIGHT + BALL_SIZE) / 2;
+    let touched: Brick | undefined;
+    let nearest = Infinity;
+    for (const brick of this.bricks) {
+      const dx = Math.abs(brick.x + BRICK_WIDTH / 2 - x);
+      const dy = Math.abs(brick.y + BRICK_HEIGHT / 2 - y);
+      if (dx < reachX && dy < reachY && dx + dy < nearest) {
+        touched = brick;
+        nearest = dx + dy;
+      }
+    }
+    return touched;
+  }
+
+  private hit (brick: Brick, events: GameEvent[]): void {
+    this.score += HIT_SCORE;
+    brick.left--;
+    if (brick.left > 0) {
+      events.push({ type: 'crack', brick });
+      return;
+    }
+    events.push({ type: 'break', brick });
+    this.bricks = this.bricks.filter((other) => other !== brick);
+    if (this.bricks.length === 0) {
+      events.push({ type: 'cleared' });
+      this.level++;
+      this.bricks = build(this.level);
+      this.hold();
+    }
+  }
+
+  private meetPaddle (fromY: number, events: GameEvent[]): void {
+    const { ball } = this;
+    const front = PADDLE_TOP - BALL_SIZE / 2;
+    const offset = (ball.x - this.paddle) / ((PADDLE_WIDTH + BALL_SIZE) / 2);
+    if (fromY <= front && ball.y > front && Math.abs(offset) <= 1) {
+      // Where the ball lands sets its angle: straight up off the middle, shallow off the ends
+      ball.y = front;
+      this.aim(Math.min(MAX_SPEED, Math.hypot(ball.vx, ball.vy) * HIT_SPEED_UP), offset * MAX_BOUNCE);
+      events.push({ type: 'paddle' });
+    } else if (ball.y > HEIGHT + BALL_SIZE) {
+      this.balls--;
+      this.hold();
+      events.push({ type: 'lost' });
+    }
+  }
+
+  /** The angle is from straight up, and positive to the right */
+  private aim (speed: number, angle: number): void {
+    this.ball.vx = Math.sin(angle) * speed;
+    this.ball.vy = -Math.cos(angle) * speed;
+  }
+
+  private hold (): void {
+    this.held = true;
+    Object.assign(this.ball, { x: this.paddle, y: PADDLE_TOP - BALL_SIZE / 2, vx: 0, vy: 0 });
   }
 }
