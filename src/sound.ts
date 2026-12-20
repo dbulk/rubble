@@ -3,19 +3,28 @@ import { load, save } from './storage.ts';
 
 const VOLUME = 0.08;
 
-type Sounds = GameEvent['type'];
+type Sounds = GameEvent['type'] | 'buy';
 
-const tones: Record<Exclude<Sounds, 'crack' | 'break'>, { pitch: number, seconds: number }> = {
+// Those with an end pitch slide to it
+const tones: Record<Exclude<Sounds, keyof typeof crunches>, { pitch: number, end?: number, seconds: number }> = {
   wall: { pitch: 226, seconds: 0.03 },
   paddle: { pitch: 330, seconds: 0.06 },
   lost: { pitch: 110, seconds: 0.4 },
-  cleared: { pitch: 660, seconds: 0.35 }
+  cleared: { pitch: 660, seconds: 0.35 },
+  level: { pitch: 330, end: 660, seconds: 0.15 },
+  catch: { pitch: 1180, seconds: 0.025 },
+  buy: { pitch: 660, end: 1320, seconds: 0.12 },
+  stick: { pitch: 180, seconds: 0.08 },
+  net: { pitch: 160, end: 420, seconds: 0.2 },
+  good: { pitch: 440, end: 990, seconds: 0.18 },
+  bad: { pitch: 300, end: 120, seconds: 0.25 }
 };
 
 // Stone is a burst of noise that dies away, with everything above the pitch taken off
 const crunches = {
   crack: { pitch: 2400, seconds: 0.08 },
-  break: { pitch: 1100, seconds: 0.22 }
+  break: { pitch: 1100, seconds: 0.22 },
+  blast: { pitch: 420, seconds: 0.7 }
 };
 const CRUNCH_VOLUME = 0.5;
 
@@ -41,14 +50,15 @@ export class Sound {
     if (volume === 0 || this.context === undefined) {
       return;
     }
-    if (type === 'crack' || type === 'break') {
+    if (type === 'crack' || type === 'break' || type === 'blast') {
       this.crunch(this.context, crunches[type], volume);
       return;
     }
-    const { pitch, seconds } = tones[type];
+    const { pitch, end = pitch, seconds } = tones[type];
     const oscillator = new OscillatorNode(this.context, { type: 'square', frequency: pitch });
     const gain = new GainNode(this.context, { gain: VOLUME * volume });
     oscillator.connect(gain).connect(this.context.destination);
+    oscillator.frequency.linearRampToValueAtTime(end, this.context.currentTime + seconds);
     oscillator.start();
     oscillator.stop(this.context.currentTime + seconds);
   }

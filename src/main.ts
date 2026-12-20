@@ -1,42 +1,48 @@
-import { Debris } from './debris.ts';
 import { el, reducedMotion } from './dom.ts';
-import { Game, WIDTH, type GameEvent } from './game.ts';
+import { Effects } from './effects.ts';
+import { Game, WIDTH } from './game.ts';
 import { onHostVolume } from './host.ts';
 import { Keys } from './input.ts';
+import { Loop } from './loop.ts';
+import { money } from './money.ts';
 import { seeded } from './random.ts';
 import { Renderer } from './renderer.ts';
+import { WARES, type Ware } from './shop.ts';
+import { drawWares } from './shopfront.ts';
 import { Sound } from './sound.ts';
 import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
 const TITLE = 'Rubble';
-const HELP = `Knock down every brick.
-Move: mouse, touch, A/D or ←/→
-Launch: click, let go or Space
-Pause: P`;
+const HELP = `Catch rubble to buy powerups.
+Dodge the orange diamonds.
 
-const STEP = 1 / 240;
-const MAX_FRAME = 0.1; // after a hiccup, carry on from where play was instead of catching up
+Move: mouse, touch or ←/→
+Launch: click or Space
+Shop: tap your money or B`;
+
+const DIALOG_DELAY = 400; // ms before its buttons work, as a click or key may have been meant for the ball
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
 class GameElement extends HTMLElement {
   private game = new Game(seeded(Date.now()));
-  private playing = false;
-  private lastFrame = 0;
-  private unplayed = 0; // seconds of real time not yet stepped through
+  private dialogOpened = 0;
+  private readonly loop = new Loop(
+    (dt) => { this.step(dt); },
+    (elapsed) => { this.effects.step(elapsed); this.draw(); }
+  );
 
-  private readonly debris = new Debris(Math.random);
+  private readonly effects = new Effects(Math.random);
   private readonly keys = new Keys();
   private readonly renderer = new Renderer();
   private readonly sound = new Sound();
   private readonly soundButton = this.button('', () => { this.sound.toggle(); this.showSound(); });
   private readonly pauseButton = this.button('Pause', () => { this.pause(); });
-  private readonly status = el('div', { className: 'status' });
+  private readonly moneyButton = this.button('', () => { this.pause(); }, 'money');
   private readonly page = el('div', { className: 'page' },
     el('header', {}, el('h1', {}, TITLE), this.soundButton, this.pauseButton),
-    this.status,
-    this.renderer.canvas
+    el('div', { className: 'field' }, this.renderer.canvas, this.moneyButton)
   );
 
   private readonly dialog = el('dialog');
@@ -44,7 +50,6 @@ class GameElement extends HTMLElement {
   constructor () {
     super();
     this.renderer.canvas.role = 'img';
-    this.renderer.canvas.ariaLabel = 'Bricks, with a ball and paddle below';
     this.attachShadow({ mode: 'open' }).append(el('style', {}, styles), this.page, this.dialog);
     // Play goes on however the dialog was closed, by its button or the Escape key
     this.dialog.addEventListener('close', () => { this.play(); });
@@ -60,7 +65,7 @@ class GameElement extends HTMLElement {
     window.addEventListener('blur', this.pause);
     document.addEventListener('visibilitychange', this.pause);
     this.draw();
-    this.showDialog(TITLE, HELP, 'Play');
+    this.showDialog(TITLE, [HELP], 'Play');
   }
 
   disconnectedCallback (): void {
@@ -71,7 +76,7 @@ class GameElement extends HTMLElement {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
-    this.playing = false;
+    this.loop.stop();
   }
 
   /** Hands the volume, from 0 to 1, to whatever is around the game. The game's own sound button goes away. */
@@ -87,10 +92,10 @@ class GameElement extends HTMLElement {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.playing || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!this.loop.running || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
-    if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
+    if (event.key === 'p' || event.key === 'P' || event.key === 'b' || event.key === 'B' || event.key === 'Escape') {
       event.preventDefault(); // or the same Escape closes the dialog it opens
       this.pause();
     } else if (event.code === 'Space' && !onButton(event)) {
@@ -106,14 +111,14 @@ class GameElement extends HTMLElement {
   };
 
   private readonly onPointer = (event: PointerEvent): void => {
-    if (this.playing) {
+    if (this.loop.running) {
       const { left, width } = this.renderer.canvas.getBoundingClientRect();
       this.game.placePaddle((event.clientX - left) / width * WIDTH);
     }
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (this.playing && !onButton(event)) {
+    if (this.loop.running && !onButton(event)) {
       this.game.launch();
     }
   };
@@ -125,80 +130,109 @@ class GameElement extends HTMLElement {
     if (this.game.over) {
       this.game = new Game(seeded(Date.now()));
     }
+    // The dialog gives focus back to the button that opened it, where Space would press it instead of launching
+    (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
     this.setPlaying(true);
-    this.lastFrame = performance.now();
-    this.unplayed = 0;
-    requestAnimationFrame(this.frame);
   }
 
   private readonly pause = (): void => {
-    if (this.playing) {
-      this.showDialog('Paused', '', 'Resume');
+    if (this.loop.running) {
+      this.showShop('Paused', 'Resume');
     }
   };
 
-  private readonly frame = (now: number): void => {
-    if (!this.playing) {
-      return;
-    }
-    const elapsed = Math.min(MAX_FRAME, Math.max(0, (now - this.lastFrame) / 1000));
-    this.lastFrame = now;
-    this.unplayed += elapsed;
-    for (; this.unplayed >= STEP; this.unplayed -= STEP) {
-      this.game.step(STEP, this.keys.control).forEach((event) => { this.react(event); });
-    }
-    this.debris.step(elapsed);
-    this.draw();
-    if (this.game.over) {
+  private step (dt: number): void {
+    const { game } = this;
+    const events = game.step(dt, this.keys.control);
+    // One sound of each kind, however many bricks broke at once
+    new Set(events.map(({ type }) => type)).forEach((type) => { this.sound.play(type); });
+    events.forEach((event) => { this.effects.react(event, game, reducedMotion()); });
+    if (game.over) {
       this.showResult();
-    } else {
-      requestAnimationFrame(this.frame);
-    }
-  };
-
-  private react (event: GameEvent): void {
-    this.sound.play(event.type);
-    if ('brick' in event && !reducedMotion()) {
-      this.debris.add(event.brick, event.type === 'break' ? 10 : 3);
+    } else if (events.some(({ type }) => type === 'level')) {
+      this.showShop(`Level ${game.level}`, 'Start');
     }
   }
 
   private draw (): void {
     const { game } = this;
-    this.renderer.draw(game, this.debris.chunks);
-    const status = [`Score ${game.score}`, `Level ${game.level}`, `Balls ${game.balls}`];
-    if (this.status.textContent !== status.join('')) {
-      this.status.replaceChildren(...status.map((text) => el('span', {}, text)));
+    this.renderer.draw(game, this.effects);
+    this.showMoney();
+    const label = `Bricks, with a ball and paddle below. Level ${game.level}, balls ${game.balls}`;
+    if (this.renderer.canvas.ariaLabel !== label) {
+      this.renderer.canvas.ariaLabel = label;
+    }
+  }
+
+  private showMoney (): void {
+    const { shop, level } = this.game;
+    const canBuy = WARES.some((ware) => shop.canBuy(ware, level));
+    const label = money(shop.money) + (canBuy ? ' · Shop' : '');
+    if (this.moneyButton.textContent !== label) {
+      this.moneyButton.textContent = label;
+      this.moneyButton.ariaLabel = `${money(shop.money)} to spend in the shop`;
+      this.moneyButton.classList.toggle('primary', canBuy);
     }
   }
 
   private showResult (): void {
-    const { score } = this.game;
-    const best = load('best');
-    const isBest = score > (typeof best === 'number' ? best : 0);
-    if (isBest) {
-      save('best', score);
+    const { earned } = this.game.shop;
+    const saved = load('earned');
+    const best = typeof saved === 'number' ? saved : 0;
+    if (earned > best) {
+      save('earned', earned);
     }
-    this.showDialog(`Score ${score}`, isBest ? 'Your best yet!' : `Your best is ${String(best ?? 0)}.`, 'Play Again');
+    this.showDialog(`You earned ${money(earned)}`, [earned > best ? 'Your best yet!' : `Your best is ${money(best)}.`], 'Play Again');
+  }
+
+  private showShop (title: string, action: string): void {
+    const stall = el('div', { className: 'shop' });
+    const buy = (ware: Ware): void => {
+      if (this.dialogReady && this.game.buy(ware)) {
+        this.sound.play('buy');
+        this.showMoney();
+        fill();
+        stall.querySelector<HTMLElement>(`[data-ware=${ware}]`)?.focus();
+      }
+    };
+    const fill = (): void => { stall.replaceChildren(...drawWares(this.game, this.renderer.signs, buy)); };
+    fill();
+    this.showDialog(title, [stall], action);
   }
 
   private setPlaying (playing: boolean): void {
-    this.playing = playing;
+    if (playing) {
+      this.loop.start();
+    } else {
+      this.loop.stop();
+    }
     this.keys.releaseAll();
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;
+    this.moneyButton.disabled = !playing;
   }
 
-  private showDialog (title: string, text: string, action: string): void {
+  private get dialogReady (): boolean {
+    return performance.now() - this.dialogOpened > DIALOG_DELAY;
+  }
+
+  private showDialog (title: string, content: Array<string | HTMLElement>, action: string): void {
     this.setPlaying(false);
+    const close = this.button(action, () => {
+      if (this.dialogReady) {
+        this.dialog.close();
+      }
+    }, 'primary');
     this.dialog.ariaLabel = title;
     this.dialog.replaceChildren(
       el('h2', {}, title),
-      ...(text === '' ? [] : [el('p', {}, text)]),
-      this.button(action, () => { this.dialog.close(); }, 'primary')
+      ...content.map((part) => typeof part === 'string' ? el('p', {}, part) : part),
+      close
     );
     this.dialog.showModal();
+    this.dialogOpened = performance.now();
+    close.focus(); // not the first thing in the shop
   }
 
   private showSound (): void {

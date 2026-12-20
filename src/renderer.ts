@@ -1,107 +1,252 @@
-import type { Chunk } from './debris.ts';
-import {
-  BALL_SIZE, BRICK_HEIGHT, BRICK_WIDTH, HEIGHT, PADDLE_HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type Brick, type Game
-} from './game.ts';
+import { BRICK_HEIGHT, BRICK_WIDTH, type Brick } from './bricks.ts';
+import { makeCanvas } from './canvas.ts';
+import type { Blast, Callout, Dust, Effects } from './effects.ts';
+import { BALL_SIZE, HEIGHT, NET_TOP, PADDLE_HEIGHT, PADDLE_TOP, WIDTH, type Game } from './game.ts';
+import { POWERUPS } from './powerups.ts';
+import { seeded } from './random.ts';
+import type { Chunk } from './rubble.ts';
+import { drawScenery } from './scenery.ts';
+import { SIGN_SIZE, drawSigns } from './signs.ts';
+import { DUST_SIZE, STONE, VARIANTS, drawSprites } from './sprites.ts';
 
-const RESOLUTION = 2; // canvas pixels per field unit, to stay sharp on dense screens
+const STATUS_MIDDLE = 25; // in the empty rows above the bricks
+const STATUS_MARGIN = 14;
+const BALL_TURN = 24; // how far it moves up or down for each radian it turns
 
-// By strength: sandstone, slate, granite
-const STONE: Record<number, { face: string, light: string, dark: string }> = {
-  1: { face: '#c9a26b', light: '#e2c28f', dark: '#94713f' },
-  2: { face: '#7d8fa3', light: '#a3b3c4', dark: '#56667a' },
-  3: { face: '#57505f', light: '#7b7285', dark: '#37323d' }
-};
-
-// Across a brick from 0 to 1. The first hit shows the first crack, and so on.
-const CRACKS = [
-  [[0.3, 0], [0.38, 0.35], [0.28, 0.6], [0.42, 1]],
-  [[1, 0.3], [0.8, 0.45], [0.66, 0.35], [0.38, 0.5]]
-];
+const ACTIVE_SIZE = 22; // the signs along the bottom for what's on
+const MAX_SPARES = 5; // drawn one by one, before it turns to a number
 
 export class Renderer {
-  readonly canvas = document.createElement('canvas');
+  readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
-  private readonly sky: CanvasGradient;
+  private readonly scenery = makeCanvas(WIDTH, HEIGHT);
+  readonly signs = drawSigns();
+  private readonly sprites = drawSprites();
+  private sceneryLevel = 0; // the level it was drawn for
 
   constructor () {
-    this.canvas.width = WIDTH * RESOLUTION;
-    this.canvas.height = HEIGHT * RESOLUTION;
-    const context = this.canvas.getContext('2d');
-    if (context === null) {
-      throw new Error('This browser has no 2D canvas');
-    }
-    context.scale(RESOLUTION, RESOLUTION);
-    this.context = context;
-    this.sky = context.createLinearGradient(0, 0, 0, HEIGHT);
-    this.sky.addColorStop(0, '#1d2b3f');
-    this.sky.addColorStop(1, '#5a4152');
+    ({ canvas: this.canvas, context: this.context } = makeCanvas(WIDTH, HEIGHT));
   }
 
-  draw (game: Game, chunks: readonly Chunk[]): void {
+  draw (game: Game, { chunks, dust, blasts, name, gain }: Effects): void {
     const { context } = this;
-    context.fillStyle = this.sky;
-    context.fillRect(0, 0, WIDTH, HEIGHT);
+    if (this.sceneryLevel !== game.level) {
+      this.sceneryLevel = game.level;
+      drawScenery(this.scenery.context, game.level);
+    }
+    context.drawImage(this.scenery.canvas, 0, 0, WIDTH, HEIGHT);
+    this.drawStatus(game);
     game.bricks.forEach((brick) => { this.drawBrick(brick); });
+    dust.forEach((puff) => { this.drawDust(puff); });
     chunks.forEach((chunk) => { this.drawChunk(chunk); });
-    this.drawPaddle(game.paddle - PADDLE_WIDTH / 2);
+    game.rubble.forEach((piece) => { this.drawChunk(piece); });
+    blasts.forEach((blast) => { this.drawBlast(blast); });
+    this.drawActive(game);
+    const { paddleWidth } = game;
+    context.drawImage(this.sprites.paddles[paddleWidth], game.paddle - paddleWidth / 2, PADDLE_TOP, paddleWidth, PADDLE_HEIGHT);
+    if (game.active.has('magnet')) {
+      this.drawMagnet(game);
+    }
+    if (game.active.has('net')) {
+      this.drawNet();
+    }
+    game.falling.forEach(({ type, x, y }) => { this.drawSign(this.signs[type], x, y, SIGN_SIZE); });
     if (!game.over) {
-      this.drawBall(game.ball.x, game.ball.y);
+      // Turning with its height keeps a ball still while it sits on the paddle
+      for (const { x, y } of game.inPlay) {
+        const heavy = game.active.has('heavy');
+        if (heavy) {
+          this.drawGlow(x, y, BALL_SIZE * 1.5, 0.8);
+        }
+        const angle = (PADDLE_TOP - BALL_SIZE / 2 - y) / BALL_TURN;
+        this.drawBall(x, y, angle, heavy);
+        if (game.active.has('dynamite')) {
+          this.drawFuse(x, y, angle);
+        }
+      }
+    }
+    if (gain !== undefined) {
+      this.drawCallout(gain, 15, '#ffd76a', 10);
+    }
+    if (name !== undefined) {
+      this.drawCallout(name, 18, '#fff', 30);
     }
   }
 
-  private drawBrick ({ x, y, strength, left }: Brick): void {
+  /** Behind everything that moves. The money is a button over the top left corner. The balls are the spare ones, as the one in play is on the field. */
+  private drawStatus ({ level, balls }: Game): void {
     const { context } = this;
-    const { face, light, dark } = STONE[strength];
-    const width = BRICK_WIDTH - 2;
-    const height = BRICK_HEIGHT - 2;
     context.save();
-    context.translate(x + 1, y + 1);
-    context.fillStyle = dark;
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = light;
-    context.fillRect(0, 0, width - 2, height - 3);
-    context.fillStyle = face;
-    context.fillRect(2, 2, width - 4, height - 5);
-    context.strokeStyle = '#15121a';
-    context.lineWidth = 2;
-    for (const crack of CRACKS.slice(0, strength - left)) {
-      context.beginPath();
-      crack.forEach(([across, down]) => { context.lineTo(across * width, down * height); });
-      context.stroke();
+    context.globalAlpha = 0.75;
+    context.fillStyle = '#f1efe9';
+    context.font = '600 22px system-ui, sans-serif';
+    context.textBaseline = 'middle';
+    context.textAlign = 'center';
+    context.fillText(`Level ${level}`, WIDTH / 2, STATUS_MIDDLE);
+    const spares = balls - 1;
+    if (spares > MAX_SPARES) {
+      context.textAlign = 'right';
+      context.fillText(`× ${spares}`, WIDTH - STATUS_MARGIN, STATUS_MIDDLE);
+      this.drawBall(WIDTH - STATUS_MARGIN - context.measureText(`× ${spares}`).width - BALL_SIZE, STATUS_MIDDLE - 1);
+    }
+    for (let i = 0; i < spares && spares <= MAX_SPARES; i++) {
+      this.drawBall(WIDTH - STATUS_MARGIN - BALL_SIZE / 2 - i * (BALL_SIZE + 8), STATUS_MIDDLE - 1);
     }
     context.restore();
   }
 
-  private drawChunk ({ x, y, angle, size, strength }: Chunk): void {
+  private drawSign (sign: HTMLCanvasElement, x: number, y: number, size: number): void {
+    this.context.drawImage(sign, x - size / 2, y - size / 2, size, size);
+  }
+
+  /** Under the paddle, each with a bar that shrinks as it runs out */
+  private drawActive ({ active }: Game): void {
+    const { context } = this;
+    let x = STATUS_MARGIN + ACTIVE_SIZE / 2;
+    for (const [type, left] of active) {
+      const { seconds, uses } = POWERUPS[type];
+      this.drawSign(this.signs[type], x, HEIGHT - 24, ACTIVE_SIZE);
+      context.fillStyle = 'rgb(0 0 0 / 0.5)';
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE, 3);
+      context.fillStyle = '#f1efe9';
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE * left / (seconds ?? uses ?? left), 3);
+      x += ACTIVE_SIZE + 8;
+    }
+  }
+
+  /** A glow along the top of the paddle */
+  private drawMagnet ({ paddle, paddleWidth }: Game): void {
+    const { context } = this;
+    context.save();
+    context.shadowColor = '#4bd0ff';
+    context.shadowBlur = 12;
+    context.fillStyle = '#b5efff';
+    context.fillRect(paddle - paddleWidth / 2, PADDLE_TOP - 1, paddleWidth, 2.5);
+    context.restore();
+  }
+
+  /** Two ropes with a zigzag between them, across the bottom */
+  private drawNet (): void {
+    const { context } = this;
+    const depth = HEIGHT - NET_TOP;
+    context.save();
+    context.strokeStyle = '#ffe27a';
+    context.lineWidth = 1;
+    context.beginPath();
+    for (let x = 0, i = 0; x <= WIDTH; x += depth, i++) {
+      context.lineTo(x, i % 2 === 0 ? NET_TOP : HEIGHT);
+    }
+    context.stroke();
+    context.lineWidth = 2;
+    context.strokeRect(-2, NET_TOP, WIDTH + 4, depth - 1);
+    context.restore();
+  }
+
+  private drawGlow (x: number, y: number, reach: number, strength: number): void {
+    const { context } = this;
+    const glow = context.createRadialGradient(x, y, 0, x, y, reach);
+    glow.addColorStop(0, `rgb(255 225 140 / ${strength})`);
+    glow.addColorStop(0.45, `rgb(255 130 40 / ${strength * 0.6})`);
+    glow.addColorStop(1, 'rgb(255 80 20 / 0)');
+    context.fillStyle = glow;
+    context.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+  }
+
+  /** Sticks out of the ball and turns with it, with a spark at the end */
+  private drawFuse (x: number, y: number, angle: number): void {
     const { context } = this;
     context.save();
     context.translate(x, y);
     context.rotate(angle);
-    context.fillStyle = STONE[strength].face;
-    context.fillRect(-size / 2, -size / 3, size, size * 2 / 3);
+    context.strokeStyle = '#e8412f';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(0, -BALL_SIZE / 2);
+    context.lineTo(0, -BALL_SIZE / 2 - 5);
+    context.stroke();
+    this.drawGlow(0, -BALL_SIZE / 2 - 7, 8, 1);
     context.restore();
   }
 
-  /** A steel beam */
-  private drawPaddle (x: number): void {
+  private drawBlast ({ x, y, age }: Blast): void {
     const { context } = this;
-    context.fillStyle = '#e0762f';
-    context.fillRect(x, PADDLE_TOP, PADDLE_WIDTH, PADDLE_HEIGHT);
-    context.fillStyle = '#a84f18';
-    context.fillRect(x, PADDLE_TOP + 4, PADDLE_WIDTH, PADDLE_HEIGHT - 8);
+    const reach = BRICK_WIDTH * (0.6 + 1.2 * Math.sqrt(age));
+    this.drawGlow(x, y, reach, 1 - age);
+    context.save();
+    context.globalAlpha = 1 - age;
+    context.strokeStyle = '#ffe9b0';
+    context.lineWidth = 5 * (1 - age);
+    context.beginPath();
+    context.arc(x, y, reach * 0.8, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
   }
 
-  /** A wrecking ball */
-  private drawBall (x: number, y: number): void {
+  private drawCallout ({ text, x, age }: Callout, size: number, color: string, above: number): void {
     const { context } = this;
+    context.save();
+    context.globalAlpha = Math.min(1, 3 * (1 - age));
+    context.font = `700 ${size}px system-ui, sans-serif`;
+    context.textAlign = 'center';
+    const reach = context.measureText(text).width / 2 + 6;
+    const middle = Math.min(WIDTH - reach, Math.max(reach, x));
+    const y = PADDLE_TOP - above - 24 * age;
+    context.lineJoin = 'round';
+    context.lineWidth = 4;
+    context.strokeStyle = '#1d1a1f';
+    context.strokeText(text, middle, y);
+    context.fillStyle = color;
+    context.fillText(text, middle, y);
+    context.restore();
+  }
+
+  private drawBrick ({ x, y, strength, left }: Brick): void {
+    const variant = Math.floor(seeded(y * WIDTH + x)() * VARIANTS); // the same one every frame
+    this.context.drawImage(this.sprites.bricks[strength][variant][strength - left], x, y, BRICK_WIDTH, BRICK_HEIGHT);
+  }
+
+  /** Spreads as it fades */
+  private drawDust ({ x, y, size, age, strength }: Dust): void {
+    const { context } = this;
+    const scale = size * (0.6 + age) / DUST_SIZE;
+    context.save();
+    context.globalAlpha = 0.5 * (1 - age) ** 1.5;
+    context.translate(x, y);
+    context.scale(scale, scale);
+    context.drawImage(this.sprites.dust[strength], -DUST_SIZE / 2, -DUST_SIZE / 2, DUST_SIZE, DUST_SIZE);
+    context.restore();
+  }
+
+  /** Stone with a lit and a dark edge, which stay on the same sides as it tumbles */
+  private drawChunk ({ x, y, angle, size, strength, corners }: Chunk): void {
+    const { context } = this;
+    const { light, dark } = STONE[strength];
+    const edge = Math.min(1, size / 8);
+    for (const { fill, offset } of [
+      { fill: dark, offset: edge },
+      { fill: light, offset: -edge },
+      { fill: this.sprites.stone[strength], offset: 0 }
+    ]) {
+      context.save();
+      context.translate(x + offset, y + offset);
+      context.rotate(angle);
+      context.beginPath();
+      corners.forEach(([across, down]) => { context.lineTo(across * size, down * size); });
+      context.fillStyle = fill;
+      context.fill();
+      context.restore();
+    }
+  }
+
+  private drawBall (x: number, y: number, angle = 0, heavy = false): void {
+    const { context, sprites: { ball } } = this;
     const radius = BALL_SIZE / 2;
-    context.fillStyle = '#f1efe9';
-    context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = '#a9a9b4';
-    context.beginPath();
-    context.arc(x + 1.5, y + 1.5, radius - 2.5, 0, Math.PI * 2);
-    context.fill();
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.drawImage(heavy ? ball.heavy : ball.surface, -radius, -radius, BALL_SIZE, BALL_SIZE);
+    context.rotate(-angle);
+    context.drawImage(ball.shading, -radius, -radius, BALL_SIZE, BALL_SIZE);
+    context.restore();
   }
 }

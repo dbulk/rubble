@@ -21,7 +21,7 @@ export default `
 [hidden] { display: none !important; }
 
 /* As wide as the window leaves it tall */
-.page { width: min(100%, max(200px, (100dvh - 104px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(200px, (100dvh - 72px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -56,8 +56,8 @@ h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
 /* This game */
-.status { display: flex; justify-content: space-between; margin: 8px 0; font-variant-numeric: tabular-nums; }
-canvas {
+.field { position: relative; margin-top: 10px; container-type: inline-size; }
+.field canvas {
   display: block;
   width: 100%;
   border-radius: 6px;
@@ -66,4 +66,32 @@ canvas {
   -webkit-user-select: none;
 }
 .playing canvas { cursor: none; }
+
+/* In the empty rows above the bricks */
+.money {
+  position: absolute;
+  top: 1cqw;
+  left: 1cqw;
+  min-height: max(26px, 6cqw);
+  padding: 0 max(8px, 2cqw);
+  font-size: max(14px, 3.2cqw);
+  font-variant-numeric: tabular-nums;
+}
+.money:not(.primary) { background: rgb(20 22 28 / .45); color: #ffd76a; }
+.money:disabled { opacity: 1; }
+/* Easier to hit with a finger than it looks */
+.money::after { content: ''; position: absolute; inset: -6px -10px -10px -6px; }
+
+dialog:has(.shop) { width: min(580px, calc(100vw - 20px)); padding: 12px; }
+dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-shadow: 0 0 0 12px var(--bg); }
+.shop { margin-bottom: 12px; }
+.shop p { margin: 0 0 10px; font-size: 14px; }
+.shop .funds { font-size: 18px; font-weight: 700; }
+.wares { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.ware { display: flex; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; }
+.ware canvas { width: 30px; height: 30px; flex: none; }
+.ware > span { flex: 1; }
+.ware small { font-weight: 400; font-size: 12px; }
+.ware .about { display: block; }
+.ware b { white-space: nowrap; }
 `;
