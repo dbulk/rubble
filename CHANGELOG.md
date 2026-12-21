@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.1 - 2026-12-21
 
 - The mouse pointer is free again while you play. The paddle follows it anywhere on the page, and you can click Pause and your money
 
