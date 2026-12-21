@@ -31,7 +31,6 @@ class GameElement extends HTMLElement {
 
   private game = new Game(seeded(Date.now()));
   private dialogOpened = 0;
-  private pointerType = matchMedia('(pointer: fine)').matches ? 'mouse' : 'touch';
   private readonly loop = new Loop(
     (dt) => { this.step(dt); },
     (elapsed) => { this.effects.step(elapsed); this.draw(); }
@@ -68,7 +67,6 @@ class GameElement extends HTMLElement {
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('blur', this.pause);
     document.addEventListener('visibilitychange', this.pause);
-    document.addEventListener('pointerlockchange', this.onLockChange);
     this.draw();
     this.showDialog(TITLE, [HELP], 'Play');
   }
@@ -81,7 +79,6 @@ class GameElement extends HTMLElement {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
-    document.removeEventListener('pointerlockchange', this.onLockChange);
     this.setPlaying(false);
   }
 
@@ -106,27 +103,6 @@ class GameElement extends HTMLElement {
   private inside (event: Event): boolean {
     return event.composedPath().includes(this);
   }
-
-  private get locked (): boolean {
-    return document.pointerLockElement === this;
-  }
-
-  /** Keeps the mouse to the game while it plays, so the paddle can't be lost off the edge. Escape lets go. */
-  private lockPointer (): void {
-    if (this.pointerType !== 'mouse' || this.locked) {
-      return;
-    }
-    try {
-      // Refused for a moment after Escape lets go, and in some frames. The paddle still follows the pointer then.
-      Promise.resolve(this.requestPointerLock()).catch(() => { });
-    } catch { /* as above */ }
-  }
-
-  private readonly onLockChange = (): void => {
-    if (!this.locked) {
-      this.pause();
-    }
-  };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.dialog.open && event.key === 'Escape' && this.ownsKey(event)) {
@@ -154,18 +130,10 @@ class GameElement extends HTMLElement {
     this.keys.release(event.code);
   };
 
-  // A mouse moves the paddle from anywhere on the page, or by how far it moves once locked. A finger has to start on the game.
+  // A mouse moves the paddle from anywhere on the page. A finger has to start on the game.
   private readonly onPointer = (event: PointerEvent): void => {
-    if (event.type === 'pointerdown') {
-      this.pointerType = event.pointerType;
-    }
-    if (!this.loop.running) {
-      return;
-    }
-    const { left, width } = this.renderer.canvas.getBoundingClientRect();
-    if (this.locked) {
-      this.game.placePaddle(this.game.paddle + event.movementX / width * WIDTH);
-    } else if (event.pointerType === 'mouse' || this.inside(event)) {
+    if (this.loop.running && (event.pointerType === 'mouse' || this.inside(event))) {
+      const { left, width } = this.renderer.canvas.getBoundingClientRect();
       this.game.placePaddle((event.clientX - left) / width * WIDTH);
     }
   };
@@ -187,7 +155,6 @@ class GameElement extends HTMLElement {
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
     this.setPlaying(true);
-    this.lockPointer();
   }
 
   private readonly pause = (): void => {
@@ -262,9 +229,6 @@ class GameElement extends HTMLElement {
       this.loop.stop();
     }
     this.keys.releaseAll();
-    if (!playing && this.locked) {
-      document.exitPointerLock();
-    }
     this.page.inert = !playing && this.dialog.open;
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;

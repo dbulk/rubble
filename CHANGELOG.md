@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The mouse pointer is free again while you play. The paddle follows it anywhere on the page, and you can click Pause and your money
+
 ## v0.2.0 - 2026-12-20
 
 - While you play, the mouse pointer stays with the game, so the paddle can't slip away off the edge. Escape lets go and pauses
