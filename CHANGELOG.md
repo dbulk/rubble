@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 - 2026-12-20
 
 - While you play, the mouse pointer stays with the game, so the paddle can't slip away off the edge. Escape lets go and pauses
 - On a page with other things on it, the game's messages and shop cover only the game, not the whole page
