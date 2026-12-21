@@ -13,7 +13,7 @@ Unzip the [latest release](https://github.com/dbulk/rubble/releases/latest) into
 <rubble-game style="height: 700px"></rubble-game>
 ```
 
-It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The most money earned in a game and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
+It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
 
 During play the paddle follows the mouse anywhere on the page, not just over the game. A click launches the ball only over the game.
 
@@ -24,6 +24,24 @@ By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, 
 ```js
 document.querySelector('rubble-game').setAttribute('effects-volume', '0.5');
 ```
+
+### High scores
+
+By itself the game shows only the player's own ten best. To have public scores, set the element's `scores` property to an object that keeps them:
+
+```js
+await customElements.whenDefined('rubble-game');
+document.querySelector('rubble-game').scores = {
+  start () {}, // a new game has begun
+  async top (board) { return { week: [], all: [{ initials: 'ABC', score: 500 }] }; },
+  async submit (board, initials, score) { /* store it, and return the same as top() */ }
+};
+```
+
+- Each table has up to ten scores, highest first. `board` is always `'main'` here.
+- The game asks for three initials, A to Z, when a score makes either table, and then calls `submit`.
+- To turn down some initials, throw an error whose `name` is `InitialsError`, and the game asks for others. After any other error it shows the player's own scores.
+- Scores come from the browser, so anyone can make one up. `scores.json`, beside the script, helps you turn down the unbelievable ones: for each board, the `most` a game can earn and the most `perSecond` since it began. They are about three times what a near-perfect player manages.
 
 ## Development
 

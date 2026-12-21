@@ -6,10 +6,11 @@ import { Loop } from './loop.ts';
 import { money } from './money.ts';
 import { seeded } from './random.ts';
 import { Renderer } from './renderer.ts';
+import { Scoreboard } from './scoreboard.ts';
+import { MyScores, type Scores } from './scores.ts';
 import { WARES, type Ware } from './shop.ts';
 import { drawWares } from './shopfront.ts';
 import { Sound } from './sound.ts';
-import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
 const TITLE = 'Rubble';
@@ -20,6 +21,7 @@ Move: mouse, touch or ←/→
 Launch: click or Space
 Shop: tap your money or B`;
 
+const BOARD = 'main'; // the only one
 const DIALOG_DELAY = 400; // ms before its buttons work, as a click or key may have been meant for the ball
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
@@ -29,7 +31,12 @@ class GameElement extends HTMLElement {
   /** The sounds a page around the game can set the volume of, each with an attribute such as effects-volume */
   readonly channels = ['effects'] as const;
 
+  /** Set by a page that keeps public scores. Without it, there are only the player's own. */
+  scores: Scores | undefined = undefined;
+
   private game = new Game(seeded(Date.now()));
+  private started = false; // whether this game has been played at all
+  private readonly mine = new MyScores();
   private dialogOpened = 0;
   private readonly loop = new Loop(
     (dt) => { this.step(dt); },
@@ -68,7 +75,7 @@ class GameElement extends HTMLElement {
     window.addEventListener('blur', this.pause);
     document.addEventListener('visibilitychange', this.pause);
     this.draw();
-    this.showDialog(TITLE, [HELP], 'Play');
+    this.showDialog(TITLE, [HELP, this.button('High Scores', () => { this.showScores(); }, 'other')], 'Play');
   }
 
   disconnectedCallback (): void {
@@ -150,6 +157,11 @@ class GameElement extends HTMLElement {
     }
     if (this.game.over) {
       this.game = new Game(seeded(Date.now()));
+      this.started = false;
+    }
+    if (!this.started) {
+      this.started = true;
+      this.scores?.start();
     }
     // The dialog gives focus back to the button that opened it, where Space would press it instead of launching
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
@@ -199,12 +211,24 @@ class GameElement extends HTMLElement {
 
   private showResult (): void {
     const { earned } = this.game.shop;
-    const saved = load('earned');
-    const best = typeof saved === 'number' ? saved : 0;
-    if (earned > best) {
-      save('earned', earned);
+    const { best } = this.mine;
+    const board = this.scoreboard(this.mine.add(earned, Date.now()));
+    this.showDialog(`You earned ${money(earned)}`, [earned > best ? 'Your best yet!' : `Your best is ${money(best)}.`, board.element], 'Play Again');
+    if (this.scores !== undefined) {
+      void board.connect(this.scores, earned);
     }
-    this.showDialog(`You earned ${money(earned)}`, [earned > best ? 'Your best yet!' : `Your best is ${money(best)}.`], 'Play Again');
+  }
+
+  private showScores (): void {
+    const board = this.scoreboard(-1);
+    this.showDialog('High Scores', [board.element], 'Play');
+    if (this.scores !== undefined) {
+      void board.connect(this.scores);
+    }
+  }
+
+  private scoreboard (place: number): Scoreboard {
+    return new Scoreboard({ mine: this.mine.entries, place, format: money, board: BOARD });
   }
 
   private showShop (title: string, action: string): void {
