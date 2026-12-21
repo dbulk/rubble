@@ -6,25 +6,23 @@ Knock down every brick with a wrecking ball, catch the rubble, and spend it on p
 
 ## Put it on your site
 
-Unzip the [latest release](https://github.com/dbulk/rubble/releases/latest) into a folder on your site and frame it:
+Unzip the [latest release](https://github.com/dbulk/rubble/releases/latest) into a folder on your site, load its script, and put the game where you want it:
 
 ```html
-<iframe src="/rubble/" title="Rubble" width="100%" height="700"></iframe>
+<script type="module" src="/rubble/rubble.js"></script>
+<rubble-game style="height: 700px"></rubble-game>
 ```
 
-It fits whatever size the frame is. The most money earned in a game and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
+It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The most money earned in a game and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
 
-### Volume
+While a ball is in play the game holds on to the mouse pointer, so the paddle can't slip off the edge. Escape lets go and pauses.
 
-By itself the game has its own sound button. A page that frames it can set the volume instead: the game says so when it starts, and takes a volume from 0 to 1 whenever the page sends one.
+### Sound
+
+By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, and it uses that and hides its button. The element's `channels` property lists the sounds it has, `['effects']` here.
 
 ```js
-const frame = document.querySelector('iframe');
-addEventListener('message', ({ source, data }) => {
-  if (source === frame.contentWindow && data?.type === 'game:uses' && data.services.includes('volume')) {
-    source.postMessage({ type: 'host:volume', volume: 0.5 }, '*');
-  }
-});
+document.querySelector('rubble-game').setAttribute('effects-volume', '0.5');
 ```
 
 ## Development
