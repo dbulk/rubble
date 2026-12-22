@@ -87,6 +87,7 @@ class GameElement extends HTMLElement {
     window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
     this.setPlaying(false);
+    this.sound.close();
   }
 
   /** A page that sets effects-volume, from 0 to 1, takes over from the game's own sound button */
