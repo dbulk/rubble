@@ -13,7 +13,7 @@ Unzip the [latest release](https://github.com/dbulk/rubble/releases/latest) into
 <rubble-game style="height: 700px"></rubble-game>
 ```
 
-It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
+It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `rubble:`.
 
 During play the paddle follows the mouse anywhere on the page, not just over the game. A click launches the ball only over the game.
 
