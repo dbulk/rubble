@@ -211,6 +211,7 @@ class GameElement extends HTMLElement {
 
   private showResult (): void {
     const { earned } = this.game.shop;
+    this.mine.refresh();
     const { best } = this.mine;
     const board = this.scoreboard(this.mine.add(earned, Date.now()));
     this.showDialog(`You earned ${money(earned)}`, [earned > best ? 'Your best yet!' : `Your best is ${money(best)}.`, board.element], 'Play Again');
@@ -220,6 +221,7 @@ class GameElement extends HTMLElement {
   }
 
   private showScores (): void {
+    this.mine.refresh();
     const board = this.scoreboard(-1);
     this.showDialog('High Scores', [board.element], 'Play');
     if (this.scores !== undefined) {
