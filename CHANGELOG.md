@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 - 2026-12-21
+
+- High scores: your own ten best are kept, with the day you got them. See them from the opening screen or after a game
+- On a site that keeps public scores, make this week's or the all-time top ten and put your initials on it
+- For sites: set the element's `scores` property to keep public scores
+
 ## v0.2.1 - 2026-12-21
 
 - The mouse pointer is free again while you play. The paddle follows it anywhere on the page, and you can click Pause and your money
