@@ -37,7 +37,13 @@ export class Sound {
   /** Browsers only allow sound after a click or key press, so call this from one */
   unlock (): void {
     this.context ??= new AudioContext();
-    void this.context.resume();
+    this.context.resume().catch(() => { }); // closed while the browser was still holding sound back
+  }
+
+  /** Lets go of the browser's audio when the game leaves the page. The next unlock() starts it again. */
+  close (): void {
+    void this.context?.close();
+    this.context = undefined;
   }
 
   toggle (): void {

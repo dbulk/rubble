@@ -4,6 +4,7 @@
 
 - Playing in two tabs no longer loses high scores
 - Pressing Escape while entering your initials no longer loses your public score
+- For sites: removing the game from the page also stops its audio
 
 ## v0.3.1 - 2026-12-21
 
