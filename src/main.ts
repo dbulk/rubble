@@ -111,10 +111,15 @@ class GameElement extends HTMLElement {
     return event.composedPath().includes(this);
   }
 
+  /** Escape does nothing then, as it would lose the public score. The dialog's own button still skips it. */
+  private get askingInitials (): boolean {
+    return this.dialog.querySelector('.scores form') !== null;
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.dialog.open && event.key === 'Escape' && this.ownsKey(event)) {
       event.preventDefault();
-      if (this.dialogReady) {
+      if (this.dialogReady && !this.askingInitials) {
         this.dialog.close();
       }
       return;
