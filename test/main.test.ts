@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { isRunning, look, press, wait } from './browser.ts';
+import type { Game } from '../src/game.ts';
+
+await import('../src/main.ts'); // once there's a browser for it
+
+type Rubble = HTMLElement & { game: Game, state: string };
+
+function play (): Rubble {
+  const element = document.createElement('rubble-game') as Rubble;
+  document.body.replaceChildren(element);
+  wait(1);
+  look(element).click('Play');
+  return element;
+}
+
+test('Space launches the ball, and everything stops while it is paused', () => {
+  const element = play();
+  const [ball] = element.game.inPlay;
+  press(' ', 'Space');
+  wait(0.1);
+  assert.equal(ball.held, false);
+  press('p');
+  assert.equal(element.state, 'paused');
+  assert.equal(isRunning(), false);
+  const { y } = ball;
+  wait(1);
+  assert.equal(ball.y, y);
+  press('Escape');
+  wait(0.1);
+  assert.notEqual(ball.y, y);
+});
+
+test('the shop sells while it is paused', () => {
+  const element = play();
+  element.game.shop.earn(1000);
+  press('b');
+  const net = element.shadowRoot?.querySelector<HTMLElement>('[data-ware=net]');
+  net?.click();
+  assert.equal(element.game.shop.count('net'), 0, 'too soon to be meant for the shop');
+  wait(1);
+  net?.click();
+  assert.equal(element.game.shop.count('net'), 1);
+  assert.equal(element.state, 'paused');
+});
+
+test('a cleared level stops at the shop, and the last ball ends the game', () => {
+  const element = play();
+  const { game } = element;
+  game.bricks = [];
+  wait(0.1);
+  assert.equal(look(element).title, 'Level 2');
+  wait(1);
+  look(element).click('Start');
+  game.balls = 1;
+  press(' ', 'Space');
+  wait(0.1);
+  Object.assign(game.inPlay[0], { x: 10, y: 1000, vx: 0, vy: 400 });
+  wait(0.1);
+  assert.equal(element.state, 'over');
+  assert.equal(look(element).title, 'You earned $0');
+  wait(1);
+  look(element).click('Play Again');
+  assert.notEqual(element.game, game);
+  assert.equal(element.state, 'playing');
+});

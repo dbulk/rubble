@@ -4,7 +4,7 @@ import { Effects } from '../src/effects.ts';
 import { Game, type GameEvent } from '../src/game.ts';
 import { seeded } from '../src/random.ts';
 
-const game = new Game(seeded(1));
+const game = new Game(1);
 const broken: GameEvent = { type: 'break', brick: { x: 100, y: 100, strength: 2, left: 0 } };
 
 function after (...events: GameEvent[]): Effects {

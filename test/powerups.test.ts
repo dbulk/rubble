@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BALLS, Game, HEIGHT, LONG_PADDLE_WIDTH, PADDLE_TOP, PADDLE_WIDTH, SHORT_PADDLE_WIDTH, WIDTH } from '../src/game.ts';
 import type { PowerupType } from '../src/powerups.ts';
-import { seeded } from '../src/random.ts';
 
 const STEP = 1 / 240;
 
 /** A launched game with one brick, out of the way of the ball, which goes up and down in the middle */
 function playing (): Game {
-  const game = new Game(seeded(1));
-  game.launch();
+  const game = new Game(1);
+  game.step(0, { launch: true });
   game.bricks = [{ x: 0, y: 48, strength: 1, left: 1 }];
   Object.assign(game.inPlay[0], { x: WIDTH / 2, vx: 0, vy: -460 });
   return game;
@@ -17,12 +16,12 @@ function playing (): Game {
 
 function give (game: Game, type: PowerupType): string[] {
   game.falling.push({ type, x: game.paddle, y: PADDLE_TOP });
-  return game.step(STEP, 0).map((event) => event.type);
+  return game.step(STEP).map((event) => event.type);
 }
 
 function run (game: Game, seconds: number): void {
   for (let i = 0; i < seconds / STEP; i++) {
-    game.step(STEP, 0);
+    game.step(STEP);
   }
 }
 
@@ -39,9 +38,9 @@ test('the beam changes length for a while', () => {
     const game = playing();
     assert.deepEqual(give(game, type), [type === 'long' ? 'good' : 'bad']);
     assert.equal(game.paddleWidth, width);
-    game.placePaddle(0);
+    game.step(0, { paddle: 0 });
     assert.equal(game.paddle, width / 2);
-    game.placePaddle(WIDTH / 2);
+    game.step(0, { paddle: WIDTH / 2 });
     run(game, 21);
     assert.equal(game.paddleWidth, PADDLE_WIDTH);
   }
@@ -72,7 +71,7 @@ test('slow and fast change how far the ball goes', () => {
 });
 
 test('time only runs out while the ball is moving', () => {
-  const game = new Game(seeded(1));
+  const game = new Game(1);
   give(game, 'long');
   run(game, 60);
   assert.equal(game.active.get('long'), 20);
@@ -118,12 +117,12 @@ test('the magnet holds the ball where it landed until it is let go, five times',
     Object.assign(game.inPlay[0], { x: game.paddle + 30, y: PADDLE_TOP - 10, vx: 0, vy: 400 });
     run(game, 0.1);
     assert.ok(game.inPlay[0].held);
-    game.placePaddle(200);
+    game.step(0, { paddle: 200 });
     assert.equal(game.inPlay[0].x, 230);
-    game.placePaddle(WIDTH);
+    game.step(0, { paddle: WIDTH });
     assert.ok(game.inPlay[0].x <= WIDTH);
-    game.placePaddle(WIDTH / 2);
-    game.launch();
+    game.step(0, { paddle: WIDTH / 2 });
+    game.step(0, { launch: true });
     run(game, 0.1);
     assert.ok(game.inPlay[0].y < PADDLE_TOP - 20 && game.inPlay[0].vx > 0);
   }
@@ -162,7 +161,7 @@ test('a heavy ball goes straight through any brick', () => {
 test('dynamite takes out the next brick hit and those around it, once', () => {
   const game = block(3, 5, 3);
   give(game, 'dynamite');
-  const events = game.step(0.02, 0).map(({ type }) => type);
+  const events = game.step(0.02).map(({ type }) => type);
   assert.deepEqual(events, ['blast', ...Array.from({ length: 6 }, () => 'break')]);
   assert.equal(game.bricks.length, 9);
   assert.ok(game.inPlay[0].vy > 0);

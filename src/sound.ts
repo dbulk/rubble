@@ -3,7 +3,7 @@ import { load, save } from './storage.ts';
 
 const VOLUME = 0.08;
 
-type Sounds = GameEvent['type'] | 'buy';
+type Sounds = GameEvent['type'];
 
 // Those with an end pitch slide to it
 const tones: Record<Exclude<Sounds, keyof typeof crunches>, { pitch: number, end?: number, seconds: number }> = {
