@@ -1,10 +1,9 @@
 import { el, reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
-import { Game, WIDTH } from './game.ts';
+import { Game, WIDTH, type GameEvent, type Input } from './game.ts';
 import { Keys } from './input.ts';
 import { Loop } from './loop.ts';
 import { money } from './money.ts';
-import { seeded } from './random.ts';
 import { Renderer } from './renderer.ts';
 import { Shell, type Content } from './shell.ts';
 import { WARES, type Ware } from './shop.ts';
@@ -20,9 +19,10 @@ Shop: tap your money or B`;
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
 class GameElement extends Shell {
-  private game = new Game(seeded(Date.now()));
+  private game = new Game(Date.now());
+  private input: Input = {}; // since the last step, besides the keys held
   private readonly loop = new Loop(
-    (dt) => { this.step(dt); },
+    (dt) => { this.step(dt, this.takeInput()); },
     (elapsed) => { this.effects.step(elapsed); this.draw(); }
   );
 
@@ -39,7 +39,7 @@ class GameElement extends Shell {
   }
 
   protected newGame (): void {
-    this.game = new Game(seeded(Date.now()));
+    this.game = new Game(Date.now());
   }
 
   protected setPlaying (playing: boolean): void {
@@ -49,6 +49,7 @@ class GameElement extends Shell {
       this.loop.stop();
     }
     this.keys.releaseAll();
+    this.input = {};
     this.moneyButton.disabled = !playing;
   }
 
@@ -60,8 +61,7 @@ class GameElement extends Shell {
   protected pauseContent (): Content {
     const stall = el('div', { className: 'shop' });
     const buy = (ware: Ware): void => {
-      if (this.dialogReady && this.game.buy(ware)) {
-        this.sound.play('buy');
+      if (this.dialogReady && this.step(0, { buy: ware }).length > 0) {
         this.showMoney();
         fill();
         stall.querySelector<HTMLElement>(`[data-ware=${ware}]`)?.focus();
@@ -90,7 +90,7 @@ class GameElement extends Shell {
       this.pause();
     } else if (event.code === 'Space' && !onButton(event)) {
       event.preventDefault(); // no scrolling
-      this.game.launch();
+      this.input = { ...this.input, launch: true };
     } else {
       this.keys.press(event.code);
     }
@@ -104,19 +104,25 @@ class GameElement extends Shell {
   private readonly onPointer = (event: PointerEvent): void => {
     if (this.state === 'playing' && (event.pointerType === 'mouse' || this.inside(event))) {
       const { left, width } = this.renderer.canvas.getBoundingClientRect();
-      this.game.placePaddle((event.clientX - left) / width * WIDTH);
+      this.input = { ...this.input, paddle: (event.clientX - left) / width * WIDTH };
     }
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (this.state === 'playing' && this.inside(event) && !onButton(event)) {
-      this.game.launch();
+      this.input = { ...this.input, launch: true };
     }
   };
 
-  private step (dt: number): void {
+  private takeInput (): Input {
+    const { input } = this;
+    this.input = {};
+    return { control: this.keys.control, ...input };
+  }
+
+  private step (dt: number, input: Input): GameEvent[] {
     const { game } = this;
-    const events = game.step(dt, this.keys.control);
+    const events = game.step(dt, input);
     // One sound of each kind, however many bricks broke at once
     new Set(events.map(({ type }) => type)).forEach((type) => { this.sound.play(type); });
     events.forEach((event) => { this.effects.react(event, game, reducedMotion()); });
@@ -126,6 +132,7 @@ class GameElement extends Shell {
     } else if (events.some(({ type }) => type === 'level')) {
       this.interrupt(`Level ${game.level}`, this.pauseContent(), 'Start');
     }
+    return events;
   }
 
   private draw (): void {
