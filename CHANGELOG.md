@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After a pause or the shop, a 3, 2, 1 shows over the game before play carries on, so you can see where the ball is
 - The game opens on a start screen of its own, with a game playing itself behind it. High scores, how to play and credits open inside it
 - The end of a game shows over the dimmed game, with no box around it
 
