@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Playing by mouse, the game holds on to the pointer again, so you can't lose it off the edge. It now says so on screen: press Esc to release it and pause, or P to stay in full screen
+- The game fills the height of a big screen
+- The sound button works while the game is paused
 - Playing in two tabs no longer loses high scores
 - Pressing Escape while entering your initials no longer loses your public score
 - For sites: removing the game from the page also stops its audio

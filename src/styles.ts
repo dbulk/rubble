@@ -28,7 +28,7 @@ export default `
 [hidden] { display: none !important; }
 
 /* As wide as its height leaves room for */
-.page { width: min(100%, max(200px, (100cqh - 72px) * 15 / 16), 800px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(200px, (100cqh - 72px) * 15 / 16)); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -49,6 +49,12 @@ button:disabled, button[aria-disabled=true] { opacity: .45; cursor: default; }
 button:focus-visible { outline: 3px solid #4b8fe2; outline-offset: 2px; }
 @media (hover: hover) { button:not(:disabled, [aria-disabled=true]):hover { filter: brightness(.93); } }
 .primary { background: var(--accent); color: #fff; }
+
+/* While the game holds the mouse, nothing can be clicked, so this takes the place of the buttons */
+.held { display: none; margin: 0; min-height: 38px; align-content: center; font-size: 14px; text-align: right; }
+.holding .held { display: block; }
+.holding header button { display: none; }
+kbd { padding: 1px 6px; border: 1px solid currentcolor; border-radius: 4px; font: 600 12px system-ui, sans-serif; }
 
 /* Over the game only, dimming it, as the page around it stays in use */
 dialog {
