@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The game opens on a start screen of its own, with a game playing itself behind it. High scores, how to play and credits open inside it
+- The end of a game shows over the dimmed game, with no box around it
+
 ## v0.4.0 - 2026-12-22
 
 - Playing by mouse, the game holds on to the pointer again, so you can't lose it off the edge. It now says so on screen: press Esc to release it and pause, or P to stay in full screen

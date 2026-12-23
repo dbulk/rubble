@@ -1,7 +1,9 @@
+import { makeDemo } from './backdrop.ts';
 import { el, reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
 import { Game, WIDTH, type GameEvent, type Input } from './game.ts';
 import { Keys } from './input.ts';
+import { LOGO } from './logo.ts';
 import { Loop } from './loop.ts';
 import { money } from './money.ts';
 import { Mouse } from './mouse.ts';
@@ -16,6 +18,11 @@ Dodge the orange diamonds.
 Move: mouse, touch or ←/→
 Launch: click or Space
 Shop: tap your money or B`;
+
+const CREDITS = `Made by Dave Bulkin
+Code under the MIT license
+Mountains from terrain data by Land Information New Zealand, CC BY 3.0 NZ
+Logo lettering from Bowlby One by Vernon Adams`;
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
@@ -42,6 +49,8 @@ class GameElement extends Shell {
   });
 
   private readonly renderer = new Renderer();
+  protected readonly logo = LOGO;
+  protected readonly backdrop = makeDemo();
   private readonly moneyButton = this.button('', () => { this.pause(); }, 'money');
 
   constructor () {
@@ -71,8 +80,12 @@ class GameElement extends Shell {
     this.moneyButton.disabled = !playing;
   }
 
-  protected titleContent (): Content {
+  protected helpContent (): Content {
     return [HELP];
+  }
+
+  protected creditsContent (): Content {
+    return [CREDITS];
   }
 
   /** The shop is open whenever play stops */
