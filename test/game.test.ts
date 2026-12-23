@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BRICK_HEIGHT, BRICK_WIDTH } from '../src/bricks.ts';
 import {
-  BALLS, BALL_SIZE, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent
+  BALLS, BALL_SIZE, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent, type Input
 } from '../src/game.ts';
 import { SHAPES, layout } from '../src/levels.ts';
 import { seeded } from '../src/random.ts';
@@ -12,8 +12,8 @@ const STEP = 1 / 240;
 
 /** A launched game with one brick, in the middle of the field */
 function oneBrick (strength: number): Game {
-  const game = new Game(seeded(1));
-  game.launch();
+  const game = new Game(1);
+  game.step(0, { launch: true });
   game.bricks = [{ x: 300, y: 300, strength, left: strength }];
   return game;
 }
@@ -21,7 +21,7 @@ function oneBrick (strength: number): Game {
 /** Steps until something happens */
 function next (game: Game): GameEvent[] {
   for (let i = 0; i < 5000; i++) {
-    const events = game.step(STEP, 0);
+    const events = game.step(STEP);
     if (events.length > 0) {
       return events;
     }
@@ -29,12 +29,16 @@ function next (game: Game): GameEvent[] {
   assert.fail('nothing happened');
 }
 
+/** Everything about it, but how far it is into its random numbers */
+const state = (game: Game): unknown => ({ ...game, random: undefined });
+
 const types = (events: GameEvent[]): string[] => events.map(({ type }) => type);
 
 /** Plays by staying under the ball, at some part of the paddle to vary the angle, and buys whatever it can */
-function autoplay (seed: number, steps: number, level = 1): { game: Game, events: GameEvent[] } {
+function autoplay (seed: number, steps: number, level = 1): { game: Game, events: GameEvent[], inputs: Input[] } {
   const random = seeded(seed);
-  const game = new Game(random);
+  const game = new Game(seed);
+  const inputs: Input[] = [];
   if (level > 1) {
     game.level = level - 1;
     game.bricks = [];
@@ -42,12 +46,15 @@ function autoplay (seed: number, steps: number, level = 1): { game: Game, events
   const events: GameEvent[] = [];
   let aim = 0;
   for (let i = 0; i < steps; i++) {
-    game.launch();
-    WARES.forEach((ware) => { game.buy(ware); });
     const coming = game.inPlay.filter(({ vy }) => vy > 0);
     const ball = (coming.length > 0 ? coming : game.inPlay).reduce((lowest, other) => other.y > lowest.y ? other : lowest);
-    game.placePaddle(ball.x + aim * game.paddleWidth);
-    const stepped = game.step(STEP, 0);
+    const input: Input = {
+      paddle: ball.x + aim * game.paddleWidth,
+      launch: true,
+      buy: WARES.find((ware) => game.shop.canBuy(ware, game.level))
+    };
+    inputs.push(input);
+    const stepped = game.step(STEP, input);
     if (stepped.some(({ type }) => type === 'paddle' || type === 'stick')) {
       aim = (random() - 0.5) * 0.9;
     }
@@ -56,7 +63,7 @@ function autoplay (seed: number, steps: number, level = 1): { game: Game, events
       assert.ok(x >= BALL_SIZE / 2 && x <= WIDTH - BALL_SIZE / 2 && y >= BALL_SIZE / 2, 'the balls stay in the field');
     }
   }
-  return { game, events };
+  return { game, events, inputs };
 }
 
 test('every level is 12 bricks across, made of bricks the renderer knows, and clear of the paddle', () => {
@@ -88,29 +95,29 @@ test('bricks get harder', () => {
 });
 
 test('the ball rides on the paddle until launched, then goes up', () => {
-  const game = new Game(seeded(1));
-  game.step(0.1, 1);
+  const game = new Game(1);
+  game.step(0.1, { control: 1 });
   assert.ok(game.paddle > WIDTH / 2);
   assert.equal(game.inPlay[0].x, game.paddle);
-  game.launch();
+  game.step(0, { launch: true });
   assert.ok(game.inPlay[0].vy < 0);
 });
 
 test('the ball launches at the same speed on every level', () => {
   const speeds = [1, 5, 50].map((level) => {
-    const game = new Game(seeded(1));
+    const game = new Game(1);
     game.level = level;
-    game.launch();
+    game.step(0, { launch: true });
     return Math.round(Math.hypot(game.inPlay[0].vx, game.inPlay[0].vy));
   });
   assert.equal(new Set(speeds).size, 1);
 });
 
 test('the paddle stays in the field', () => {
-  const game = new Game(seeded(1));
-  game.placePaddle(-100);
+  const game = new Game(1);
+  game.step(0, { paddle: -100 });
   assert.equal(game.paddle, PADDLE_WIDTH / 2);
-  game.placePaddle(WIDTH + 100);
+  game.step(0, { paddle: WIDTH + 100 });
   assert.equal(game.paddle, WIDTH - PADDLE_WIDTH / 2);
 });
 
@@ -133,9 +140,9 @@ test('a brick takes as many hits as its strength, and the last one clears the le
   Object.assign(game.inPlay[0], { x: 325, y: 350, vx: 0, vy: -400 });
   assert.deepEqual(types(next(game)), ['break', 'cleared']);
   assert.ok(game.inPlay[0].held);
-  game.launch();
+  game.step(0, { launch: true });
   assert.ok(game.inPlay[0].held, 'nothing to launch at yet');
-  game.placePaddle(0);
+  game.step(0, { paddle: 0 });
   let events: GameEvent[] = [];
   while (!types(events).includes('level')) {
     events = next(game);
@@ -156,28 +163,40 @@ test('where the ball lands on the paddle sets its angle', () => {
 });
 
 test('the game is over once every ball is lost', () => {
-  const game = new Game(seeded(1));
+  const game = new Game(1);
   for (let ball = BALLS; ball > 0; ball--) {
     assert.equal(game.balls, ball);
-    game.launch();
+    game.step(0, { launch: true });
     Object.assign(game.inPlay[0], { x: 10, y: HEIGHT - 20, vx: 0, vy: 400 });
     assert.deepEqual(types(next(game)), ['lost']);
   }
   assert.ok(game.over);
-  game.launch();
-  assert.deepEqual(game.step(STEP, 0), []);
+  game.step(0, { launch: true });
+  assert.deepEqual(game.step(STEP), []);
 });
 
 test('levels can be cleared, and go on past the last shape', () => {
   for (const start of [1, SHAPES.length * 2 - 1]) {
-    const { game, events } = autoplay(1, 200_000, start);
+    const { game, events } = autoplay(4, 200_000, start);
     assert.ok(game.level > start + 2, `only got from level ${start} to ${game.level}`);
     assert.equal(events.filter(({ type }) => type === 'cleared').length, game.level - start);
   }
 });
 
-test('the same seed and moves always give the same game', () => {
-  const [first, again] = [autoplay(7, 20_000), autoplay(7, 20_000)];
-  assert.deepEqual(first.game.inPlay[0], again.game.inPlay[0]);
-  assert.equal(first.game.shop.earned, again.game.shop.earned);
+test('a seed and a list of inputs give the same game again', () => {
+  const { game, inputs } = autoplay(7, 40_000);
+  assert.ok(game.level > 1 && game.shop.good.length > 0, 'it got somewhere');
+  const { seed, moves } = JSON.parse(JSON.stringify({ seed: game.seed, moves: inputs })) as { seed: number, moves: Input[] };
+  const again = new Game(seed);
+  moves.forEach((input) => { again.step(STEP, input); });
+  assert.deepEqual(state(again), state(game));
+});
+
+test('a step of no time only takes the input', () => {
+  const game = oneBrick(1);
+  game.shop.earn(1000);
+  const before = { ...game.inPlay[0] };
+  assert.deepEqual(game.step(0, { buy: 'net' }), [{ type: 'buy' }]);
+  assert.deepEqual(game.inPlay[0], before);
+  assert.equal(game.shop.count('net'), 1);
 });

@@ -1,6 +1,6 @@
 import { BRICK_HEIGHT, BRICK_WIDTH, build, type Brick } from './bricks.ts';
 import { BAD_TYPES, POWERUPS, type PowerupType } from './powerups.ts';
-import { shuffle, type Random } from './random.ts';
+import { seeded, shuffle, type Random } from './random.ts';
 import { crumble, fall, type Rubble } from './rubble.ts';
 import { Shop, type Ware } from './shop.ts';
 
@@ -34,11 +34,24 @@ export interface Ball { x: number, y: number, vx: number, vy: number, held: bool
 /** A powerup on its way down. x and y are its middle. */
 export interface Falling { readonly type: PowerupType, readonly x: number, y: number }
 
+/** All that a player can do. The same seed, steps and input always give the same game. */
+export interface Input {
+  /** From -1 (full speed left) to 1 (full speed right) */
+  readonly control?: number
+  /** Where to put the paddle, for a mouse or a finger */
+  readonly paddle?: number
+  /** Lets go of every ball on the paddle, if there's anything to hit */
+  readonly launch?: boolean
+  /** Hides it in the bricks that are left, so it counts from now on, if there's the money for it */
+  readonly buy?: Ware
+}
+
 export type GameEvent =
   | { type: 'wall' | 'paddle' | 'lost' | 'stick' | 'net' }
   | { type: 'cleared' } // the last brick broke, and its rubble is still falling
   | { type: 'level' } // that has landed, and the next level is up
   | { type: 'catch', value: number }
+  | { type: 'buy' }
   | { type: 'crack' | 'break', brick: Brick }
   | { type: 'blast', x: number, y: number } // from its middle
   | { type: 'good' | 'bad', powerup: PowerupType };
@@ -57,11 +70,13 @@ export class Game {
   readonly shop = new Shop();
   /** The powerups that are on, with the seconds or uses each has left */
   readonly active = new Map<PowerupType, number>();
+  readonly seed: number;
   private readonly random: Random;
 
-  constructor (random: Random) {
-    this.random = random;
-    this.bricks = build(1, random);
+  constructor (seed: number) {
+    this.seed = seed;
+    this.random = seeded(seed);
+    this.bricks = build(1, this.random);
     this.hold();
   }
 
@@ -73,7 +88,7 @@ export class Game {
     return this.active.has('long') ? LONG_PADDLE_WIDTH : this.active.has('short') ? SHORT_PADDLE_WIDTH : PADDLE_WIDTH;
   }
 
-  placePaddle (x: number): void {
+  private placePaddle (x: number): void {
     this.paddle = clamp(x, this.paddleWidth / 2, WIDTH - this.paddleWidth / 2);
     const reach = this.paddleWidth / 2;
     for (const ball of this.inPlay) {
@@ -83,15 +98,14 @@ export class Game {
     }
   }
 
-  /** Lets go of every ball on the paddle, if there's anything to hit */
-  launch (): void {
+  private launch (): void {
     if (this.bricks.length > 0) {
       this.inPlay.forEach((ball) => { ball.held = false; });
     }
   }
 
-  /** Hides what was bought in the bricks that are left, so it counts from now on. Returns whether there was the money for it. */
-  buy (ware: Ware): boolean {
+  /** Returns whether there was the money for it */
+  private buy (ware: Ware): boolean {
     const badBefore = this.shop.bad(this.level);
     if (!this.shop.buy(ware, this.level)) {
       return false;
@@ -109,14 +123,26 @@ export class Game {
 
   /**
    * Moves everything on by dt, which has to be short enough that the ball can't cross a brick in one step.
-   * The control runs from -1 (full speed left) to 1 (full speed right).
+   * With no time at all it only takes the input, for what's bought while the game is paused.
    */
-  step (dt: number, control: number): GameEvent[] {
+  step (dt: number, { control = 0, paddle, launch, buy }: Input = {}): GameEvent[] {
     if (this.over) {
       return [];
     }
-    this.placePaddle(this.paddle + clamp(control, -1, 1) * PADDLE_SPEED * dt);
     const events: GameEvent[] = [];
+    if (paddle !== undefined) {
+      this.placePaddle(paddle);
+    }
+    if (launch === true) {
+      this.launch();
+    }
+    if (buy !== undefined && this.buy(buy)) {
+      events.push({ type: 'buy' });
+    }
+    if (dt === 0) {
+      return events;
+    }
+    this.placePaddle(this.paddle + clamp(control, -1, 1) * PADDLE_SPEED * dt);
     this.moveFalling(dt, events);
     this.moveRubble(dt, events);
     if (this.bricks.length === 0 && this.rubble.length === 0) {

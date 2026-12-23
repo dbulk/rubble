@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0 - 2026-12-22
+
+- Playing by mouse, the game holds on to the pointer again, so you can't lose it off the edge. It now says so on screen: press Esc to release it and pause, or P to stay in full screen
+- The game fills the height of a big screen
+- The sound button works while the game is paused
+- Playing in two tabs no longer loses high scores
+- Pressing Escape while entering your initials no longer loses your public score
+- For sites: removing the game from the page also stops its audio
+- For sites: a game that is moved, or taken off the page and put back, is paused where it was
+
 ## v0.3.1 - 2026-12-21
 
 - The game has its own icon for browser tabs and home screens
