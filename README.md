@@ -51,4 +51,6 @@ document.querySelector('rubble-game').scores = {
 
 [MIT](LICENSE)
 
+The logo's lettering is from Bowlby One by Vernon Adams, under the SIL Open Font License.
+
 The mountains are traced from New Zealand terrain data, Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved), licensed under [CC BY 3.0 NZ](https://creativecommons.org/licenses/by/3.0/nz/). It came by way of Mapzen's [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
