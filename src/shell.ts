@@ -151,7 +151,9 @@ export abstract class Shell extends HTMLElement {
   private enter (state: State): void {
     this.state = state;
     const playing = state === 'playing';
-    this.page.inert = !playing;
+    for (const part of this.page.children) { // all but the header, or the sound couldn't be changed while a game holds the mouse
+      (part as HTMLElement).inert = !playing && part.localName !== 'header';
+    }
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;
     this.setPlaying(playing);

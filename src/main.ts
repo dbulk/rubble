@@ -4,6 +4,7 @@ import { Game, WIDTH, type GameEvent, type Input } from './game.ts';
 import { Keys } from './input.ts';
 import { Loop } from './loop.ts';
 import { money } from './money.ts';
+import { Mouse } from './mouse.ts';
 import { Renderer } from './renderer.ts';
 import { Shell, type Content } from './shell.ts';
 import { WARES, type Ware } from './shop.ts';
@@ -28,12 +29,27 @@ class GameElement extends Shell {
 
   private readonly effects = new Effects(Math.random);
   private readonly keys = new Keys();
+  private readonly heldLabel = el('p', { className: 'held' });
+  private readonly mouse = new Mouse(this, (held) => {
+    this.page.classList.toggle('holding', held);
+    if (held) { // in full screen, Escape would leave that as well
+      const key = document.fullscreenElement === null ? 'Esc' : 'P';
+      this.heldLabel.replaceChildren('Press ', el('kbd', {}, key), ' to release the mouse');
+    }
+    if (!held) {
+      this.pause();
+    }
+  });
+
   private readonly renderer = new Renderer();
   private readonly moneyButton = this.button('', () => { this.pause(); }, 'money');
 
   constructor () {
     super('Rubble');
     this.renderer.canvas.role = 'img';
+    this.page.querySelector('header')?.append(
+      this.heldLabel
+    );
     this.page.append(el('div', { className: 'field' }, this.renderer.canvas, this.moneyButton));
     this.draw();
   }
@@ -45,8 +61,10 @@ class GameElement extends Shell {
   protected setPlaying (playing: boolean): void {
     if (playing) {
       this.loop.start();
+      this.mouse.hold();
     } else {
       this.loop.stop();
+      this.mouse.release();
     }
     this.keys.releaseAll();
     this.input = {};
@@ -77,6 +95,7 @@ class GameElement extends Shell {
   }
 
   protected listen (signal: AbortSignal): void {
+    this.mouse.listen(signal);
     window.addEventListener('keyup', ({ code }) => { this.keys.release(code); }, { signal });
     window.addEventListener('pointerdown', this.onPointer, { signal });
     window.addEventListener('pointermove', this.onPointer, { signal });
@@ -100,10 +119,16 @@ class GameElement extends Shell {
     return event.composedPath().includes(this);
   }
 
-  // A mouse moves the paddle from anywhere on the page. A finger has to start on the game.
+  // A held mouse moves the paddle by how far it goes, and a free one from anywhere on the page. A finger has to start on the game.
   private readonly onPointer = (event: PointerEvent): void => {
-    if (this.state === 'playing' && (event.pointerType === 'mouse' || this.inside(event))) {
-      const { left, width } = this.renderer.canvas.getBoundingClientRect();
+    if (this.state !== 'playing') {
+      return;
+    }
+    const { left, width } = this.renderer.canvas.getBoundingClientRect();
+    if (this.mouse.held) {
+      const from = this.input.paddle ?? this.game.paddle; // it may have moved already since the last step
+      this.input = { ...this.input, paddle: from + event.movementX / width * WIDTH };
+    } else if (event.pointerType === 'mouse' || this.inside(event)) {
       this.input = { ...this.input, paddle: (event.clientX - left) / width * WIDTH };
     }
   };
@@ -111,6 +136,7 @@ class GameElement extends Shell {
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (this.state === 'playing' && this.inside(event) && !onButton(event)) {
       this.input = { ...this.input, launch: true };
+      this.mouse.hold();
     }
   };
 
@@ -148,7 +174,7 @@ class GameElement extends Shell {
   private showMoney (): void {
     const { shop, level } = this.game;
     const canBuy = WARES.some((ware) => shop.canBuy(ware, level));
-    const label = money(shop.money) + (canBuy ? ' · Shop' : '');
+    const label = money(shop.money) + (canBuy ? (this.mouse.held ? ' · B to shop' : ' · Shop') : '');
     if (this.moneyButton.textContent !== label) {
       this.moneyButton.textContent = label;
       this.moneyButton.ariaLabel = `${money(shop.money)} to spend in the shop`;
