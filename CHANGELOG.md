@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 - 2026-12-22
 
 - After a pause or the shop, a 3, 2, 1 shows over the game before play carries on, so you can see where the ball is
 - The game opens on a start screen of its own, with a game playing itself behind it. High scores, how to play and credits open inside it
