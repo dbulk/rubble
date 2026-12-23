@@ -28,7 +28,9 @@ test('Space launches the ball, and everything stops while it is paused', () => {
   wait(1);
   assert.equal(ball.y, y);
   press('Escape');
-  wait(0.1);
+  wait(2.9);
+  assert.equal(ball.y, y, 'not before the count is over');
+  wait(0.2);
   assert.notEqual(ball.y, y);
 });
 
@@ -53,6 +55,7 @@ test('a cleared level stops at the shop, and the last ball ends the game', () =>
   assert.equal(look(element).title, 'Level 2');
   wait(1);
   look(element).click('Start');
+  wait(3.1);
   game.balls = 1;
   press(' ', 'Space');
   wait(0.1);
@@ -64,4 +67,44 @@ test('a cleared level stops at the shop, and the last ball ends the game', () =>
   look(element).click('Play Again');
   assert.notEqual(element.game, game);
   assert.equal(element.state, 'playing');
+});
+
+test('play counts in after a pause, and pausing again starts the count over', () => {
+  const element = play();
+  const count = element.shadowRoot?.querySelector<HTMLElement>('.count');
+  assert.equal(count?.hidden, true, 'not for a new game');
+  press('p');
+  wait(1);
+  look(element).click('Resume');
+  assert.equal(element.state, 'counting');
+  assert.equal(count.textContent, '3');
+  wait(2.5);
+  assert.equal(count.textContent, '1');
+  press('p');
+  assert.equal(element.state, 'paused');
+  assert.equal(count.hidden, true);
+  wait(5);
+  assert.equal(element.state, 'paused');
+  look(element).click('Resume');
+  assert.equal(count.textContent, '3');
+  wait(3.1);
+  assert.equal(element.state, 'playing');
+  assert.equal(count.hidden, true);
+});
+
+test('a key held through the count works from the start, but one pressed and let go does nothing', () => {
+  const element = play();
+  press('p');
+  wait(1);
+  look(element).click('Resume');
+  press(' ', 'Space');
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', bubbles: true, composed: true }));
+  const { paddle } = element.game;
+  wait(2.9);
+  assert.equal(element.game.paddle, paddle);
+  wait(0.3);
+  assert.ok(element.game.paddle < paddle);
+  assert.equal(element.game.inPlay[0].held, true);
+  press('ArrowLeft'); // lets go
+  element.remove();
 });

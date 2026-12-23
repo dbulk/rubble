@@ -74,10 +74,16 @@ class GameElement extends Shell {
     } else {
       this.loop.stop();
       this.mouse.release();
+      this.keys.releaseAll(); // not when play starts, as they may be held from the count
     }
-    this.keys.releaseAll();
     this.input = {};
     this.moneyButton.disabled = !playing;
+  }
+
+  protected startCount (): void {
+    this.mouse.hold(); // the browser wants a click for it, so it can't wait for the count
+    this.moneyButton.disabled = false;
+    this.draw(); // with anything just bought
   }
 
   protected helpContent (): Content {
