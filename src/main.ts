@@ -60,7 +60,6 @@ class GameElement extends Shell {
     super({
       name: 'Rubble',
       prefix: 'rubble:',
-      byline: ['by Dave Bulkin'],
       styles,
       countIn: true,
       scores: { board: 'main', format: money, oldKey: 'earned' } // earned is from before v0.3.0

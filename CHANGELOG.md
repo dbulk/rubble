@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- For sites: set `byline` or `byline-logo` to put your name or logo on the start screen. It no longer says who made the game, which is under Credits
+
 ## v0.5.0 - 2026-12-22
 
 - After a pause or the shop, a 3, 2, 1 shows over the game before play carries on, so you can see where the ball is
