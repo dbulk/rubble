@@ -19,7 +19,7 @@ During play the game holds on to the mouse pointer so the paddle can't be lost o
 
 ### Your name or logo
 
-Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name:
+Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name. With `byline-logo-dark` too, it shows whichever logo suits its background:
 
 ```html
 <rubble-game byline="by Us" byline-logo="/logo.svg"></rubble-game>
