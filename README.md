@@ -17,6 +17,14 @@ It fills the box it's given, so give it a height. The `index.html` in the folder
 
 During play the game holds on to the mouse pointer so the paddle can't be lost off the edge, and shows that Escape releases it, which also pauses. Where the browser won't allow that, as in a frame without `allow="pointer-lock"`, the paddle follows the pointer anywhere on the page, and a click launches the ball only over the game.
 
+### Your name or logo
+
+Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name. With `byline-logo-dark` too, it shows whichever logo suits its background:
+
+```html
+<rubble-game byline="by Us" byline-logo="/logo.svg"></rubble-game>
+```
+
 ### Sound
 
 By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, and it uses that and hides its button. The element's `channels` property lists the sounds it has, `['effects']` here.
