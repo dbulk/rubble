@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.2 - 2026-12-24
+
+- For sites: the screenshot shows only the play, without the title and buttons
+
 ## v0.5.1 - 2026-12-23
 
 - For sites: set `byline` or `byline-logo` to put your name or logo on the start screen. It no longer says who made the game, which is under Credits
