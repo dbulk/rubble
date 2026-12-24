@@ -1,4 +1,4 @@
-import { el } from './dom.ts';
+import { el } from '@dbulk/game-shell';
 import type { Game } from './game.ts';
 import { money } from './money.ts';
 import { POWERUPS, type PowerupType } from './powerups.ts';
