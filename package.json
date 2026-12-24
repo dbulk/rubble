@@ -1,6 +1,6 @@
 {
   "name": "rubble",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Knock down every brick with a wrecking ball",
   "scripts": {
     "start": "vite",
