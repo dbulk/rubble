@@ -1,5 +1,6 @@
+import { el, reducedMotion } from '@dbulk/game-shell';
+import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { makeDemo } from './backdrop.ts';
-import { el, reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
 import { Game, WIDTH, type GameEvent, type Input } from './game.ts';
 import { Keys } from './input.ts';
@@ -8,9 +9,10 @@ import { Loop } from './loop.ts';
 import { money } from './money.ts';
 import { Mouse } from './mouse.ts';
 import { Renderer } from './renderer.ts';
-import { Shell, type Content } from './shell.ts';
 import { WARES, type Ware } from './shop.ts';
 import { drawWares } from './shopfront.ts';
+import { Sound } from './sound.ts';
+import styles from './styles.ts';
 
 const HELP = `Catch rubble to buy powerups.
 Dodge the orange diamonds.
@@ -49,12 +51,19 @@ class GameElement extends Shell {
   });
 
   private readonly renderer = new Renderer();
+  protected readonly sound = new Sound(this.volume);
   protected readonly logo = LOGO;
   protected readonly backdrop = makeDemo();
   private readonly moneyButton = this.button('', () => { this.pause(); }, 'money');
 
   constructor () {
-    super('Rubble');
+    super({
+      name: 'Rubble',
+      prefix: 'rubble:',
+      styles,
+      countIn: true,
+      scores: { board: 'main', format: money, oldKey: 'earned' } // earned is from before v0.3.0
+    });
     this.renderer.canvas.role = 'img';
     this.page.querySelector('header')?.append(
       this.heldLabel
@@ -107,10 +116,6 @@ class GameElement extends Shell {
     const fill = (): void => { stall.replaceChildren(...drawWares(this.game, this.renderer.signs, buy)); };
     fill();
     return [stall];
-  }
-
-  protected formatScore (score: number): string {
-    return money(score);
   }
 
   protected listen (signal: AbortSignal): void {
@@ -173,7 +178,7 @@ class GameElement extends Shell {
     events.forEach((event) => { this.effects.react(event, game, reducedMotion()); });
     if (game.over) {
       const { earned } = game.shop;
-      this.finish(earned, `You earned ${money(earned)}`);
+      this.finish(`You earned ${money(earned)}`, { score: earned });
     } else if (events.some(({ type }) => type === 'level')) {
       this.interrupt(`Level ${game.level}`, this.pauseContent(), 'Start');
     }

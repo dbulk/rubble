@@ -1,8 +1,8 @@
+import { Scene } from '@dbulk/game-shell';
 import { Effects } from './effects.ts';
 import { Game, HEIGHT, WIDTH } from './game.ts';
 import { seeded } from './random.ts';
 import { Renderer } from './renderer.ts';
-import { Scene } from './scene.ts';
 
 const SEED = 5;
 const STILL = 7; // seconds in, with some bricks broken
