@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.0 - 2026-12-24
+
+- Full screen is bigger: the play takes the whole height of a wide screen, dark at the sides, with sharper drawing, and the buttons and text are larger to match
+
 ## v0.5.2 - 2026-12-24
 
 - For sites: the screenshot shows only the play, without the title and buttons

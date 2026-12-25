@@ -1,12 +1,15 @@
 export default `
+/* With nothing else on the screen, dark to match the play */
+:host(:fullscreen) { --fg: #f6efe2; --bg: #15121d; --key: #3e344a; --line: #4d425c; }
+
 /* As wide as its height leaves room for */
-.page { width: min(100%, max(200px, (100cqh - 72px) * 15 / 16)); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(calc(200 * var(--px)), (100cqh - calc(72 * var(--px))) * 15 / 16)); margin: 0 auto; padding: calc(10 * var(--px)); }
 
 /* While the game holds the mouse, nothing can be clicked, so this takes the place of the buttons */
-.held { display: none; margin: 0; min-height: 38px; align-content: center; font-size: 14px; text-align: right; }
+.held { display: none; margin: 0; min-height: calc(38 * var(--px)); align-content: center; font-size: calc(14 * var(--px)); text-align: right; }
 .holding .held { display: block; }
 .holding header button { display: none; }
-kbd { padding: 1px 6px; border: 1px solid currentcolor; border-radius: 4px; font: 600 12px system-ui, sans-serif; }
+kbd { padding: 1px calc(6 * var(--px)); border: 1px solid currentcolor; border-radius: calc(4 * var(--px)); font: 600 calc(12 * var(--px)) system-ui, sans-serif; }
 
 .start {
   --fg: #f6efe2;
@@ -18,53 +21,72 @@ kbd { padding: 1px 6px; border: 1px solid currentcolor; border-radius: 4px; font
 }
 .start h1 { color: #f0dcb4; }
 .start h1 svg { width: min(80cqw, 110cqh); filter: drop-shadow(0 .8cqh 0 #a4552c) drop-shadow(0 .8cqh 0 #4a2414); }
-.field { position: relative; margin-top: 10px; container-type: inline-size; }
+.field { position: relative; margin-top: calc(10 * var(--px)); container-type: inline-size; }
 .field canvas {
   display: block;
   width: 100%;
-  border-radius: 6px;
+  border-radius: calc(6 * var(--px));
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 .playing canvas { cursor: none; }
 
+/* On a big wide screen the name and buttons go beside the play, which gets the whole height */
+@container (min-aspect-ratio: 17/10) and (min-height: 700px) {
+  .page { width: calc(100cqh * 15 / 16); padding: 0; }
+  header {
+    position: absolute;
+    inset: calc(12 * var(--px)) calc(12 * var(--px)) auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    margin: 0;
+    pointer-events: none;
+  }
+  header h1 { grid-row: 1 / 9; }
+  header button { grid-column: 2; pointer-events: auto; }
+  .held { grid-column: 2; width: min-content; min-width: calc(100 * var(--px)); }
+  .field { margin: 0; }
+  .field canvas { border-radius: 0; }
+}
+
 /* In the empty rows above the bricks */
 .money {
   position: absolute;
   top: 1cqw;
   left: 1cqw;
-  min-height: max(26px, 6cqw);
-  padding: 0 max(8px, 2cqw);
-  font-size: max(14px, 3.2cqw);
+  min-height: max(calc(26 * var(--px)), 6cqw);
+  padding: 0 max(calc(8 * var(--px)), 2cqw);
+  font-size: max(calc(14 * var(--px)), 3.2cqw);
   font-variant-numeric: tabular-nums;
 }
 .money:not(.primary) { background: rgb(20 22 28 / .45); color: #ffd76a; }
 .money:disabled { opacity: 1; }
 /* Easier to hit with a finger than it looks */
-.money::after { content: ''; position: absolute; inset: -6px -10px -10px -6px; }
+.money::after { content: ''; position: absolute; inset: calc(-6 * var(--px)) calc(-10 * var(--px)) calc(-10 * var(--px)) calc(-6 * var(--px)); }
 
 /* A panel, unlike the shell's other dialogs, as there's a lot to read */
 dialog:has(.shop) {
   --fg: inherit;
   --key: inherit;
-  width: min(580px, calc(100% - 20px));
-  padding: 12px;
+  width: min(calc(580 * var(--px)), calc(100% - calc(20 * var(--px))));
+  padding: calc(12 * var(--px));
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: calc(12 * var(--px));
   background: var(--bg);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45);
 }
-dialog:has(.shop) h2 { font-size: 20px; }
-dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-shadow: 0 0 0 12px var(--bg); }
-.shop { margin-bottom: 12px; }
-.shop p { margin: 0 0 10px; font-size: 14px; }
-.shop .funds { font-size: 18px; font-weight: 700; }
-.wares { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px; margin-bottom: 10px; }
-.ware { display: flex; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; }
-.ware canvas { width: 30px; height: 30px; flex: none; }
+dialog:has(.shop) h2 { font-size: calc(20 * var(--px)); }
+dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-shadow: 0 0 0 calc(12 * var(--px)) var(--bg); }
+.shop { margin-bottom: calc(12 * var(--px)); }
+.shop p { margin: 0 0 calc(10 * var(--px)); font-size: calc(14 * var(--px)); }
+.shop .funds { font-size: calc(18 * var(--px)); font-weight: 700; }
+.wares { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(250 * var(--px)), 1fr)); gap: calc(6 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+.ware { display: flex; align-items: center; gap: calc(10 * var(--px)); padding: calc(4 * var(--px)) calc(10 * var(--px)); text-align: left; }
+.ware canvas { width: calc(30 * var(--px)); height: calc(30 * var(--px)); flex: none; }
 .ware > span { flex: 1; }
-.ware small { font-weight: 400; font-size: 12px; }
+.ware small { font-weight: 400; font-size: calc(12 * var(--px)); }
 .ware .about { display: block; }
 .ware b { white-space: nowrap; }
 `;
