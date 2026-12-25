@@ -1,6 +1,7 @@
 export default `
-/* With nothing else on the screen, dark to match the play */
+/* In full screen, and on a phone, dark to match the play */
 :host(:fullscreen) { --fg: #f6efe2; --bg: #15121d; --key: #3e344a; --line: #4d425c; }
+@media (pointer: coarse) { :host { --fg: #f6efe2; --bg: #15121d; --key: #3e344a; --line: #4d425c; } }
 
 /* As wide as its height leaves room for */
 .page { width: min(100%, max(calc(200 * var(--px)), (100cqh - calc(72 * var(--px))) * 15 / 16)); margin: 0 auto; padding: calc(10 * var(--px)); }
@@ -32,8 +33,15 @@ kbd { padding: 1px calc(6 * var(--px)); border: 1px solid currentcolor; border-r
 }
 .playing canvas { cursor: none; }
 
-/* On a big wide screen the name and buttons go beside the play, which gets the whole height */
-@container (min-aspect-ratio: 17/10) and (min-height: 700px) {
+/* On a phone held upright, to the edges, with room for a thumb below */
+@container (max-width: 500px) and (orientation: portrait) {
+  .page { padding: 10px 0 0; }
+  header { padding: 0 10px; }
+  .field canvas { border-radius: 0; }
+}
+
+/* In a wide box the name and buttons go beside the play, which gets the whole height */
+@container (min-aspect-ratio: 17/10) {
   .page { width: calc(100cqh * 15 / 16); padding: 0; }
   header {
     position: absolute;
@@ -78,7 +86,7 @@ dialog:has(.shop) {
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45);
 }
 dialog:has(.shop) h2 { font-size: calc(20 * var(--px)); }
-dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-shadow: 0 0 0 calc(12 * var(--px)) var(--bg); }
+dialog:has(.shop) > .primary, dialog:has(.shop) > .primary + button { position: sticky; bottom: 0; box-shadow: 0 0 0 calc(12 * var(--px)) var(--bg); }
 .shop { margin-bottom: calc(12 * var(--px)); }
 .shop p { margin: 0 0 calc(10 * var(--px)); font-size: calc(14 * var(--px)); }
 .shop .funds { font-size: calc(18 * var(--px)); font-weight: 700; }
@@ -89,4 +97,6 @@ dialog:has(.shop) > .primary { position: sticky; bottom: 0; width: 100%; box-sha
 .ware small { font-weight: 400; font-size: calc(12 * var(--px)); }
 .ware .about { display: block; }
 .ware b { white-space: nowrap; }
+dialog:has(.shop) > .primary { width: calc(100% - 96 * var(--px)); }
+dialog:has(.shop) > .primary + button { width: calc(84 * var(--px)); margin-left: calc(12 * var(--px)); padding: 0; }
 `;

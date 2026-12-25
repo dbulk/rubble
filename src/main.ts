@@ -62,6 +62,7 @@ class GameElement extends Shell {
       prefix: 'rubble:',
       styles,
       countIn: true,
+      best: 'upright',
       scores: { board: 'main', format: money, oldKey: 'earned' } // earned is from before v0.3.0
     });
     this.renderer.canvas.role = 'img';
