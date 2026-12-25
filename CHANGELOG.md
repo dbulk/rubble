@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.6.1 - 2026-12-24
 
 - On a phone held upright, the play reaches the edges, with room for your thumb below. Sideways, it takes the whole height
 - Menu, on the pause screen, goes back to the start screen, where you can resume
