@@ -64,3 +64,10 @@ test('a held mouse moves the paddle by how far it goes, adding up between steps'
   wait(0.1);
   assert.equal(element.game.paddle, from - 50);
 });
+
+test('scrolling does nothing while the mouse is held, so a trackpad cannot go back a page', () => {
+  const scrolls = (): boolean => window.dispatchEvent(new Event('wheel', { cancelable: true }));
+  assert.equal(scrolls(), false);
+  press('p');
+  assert.equal(scrolls(), true);
+});

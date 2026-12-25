@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- On a phone, dragging below the play moves the paddle without scrolling the page
+- While the game holds the mouse, two fingers on a trackpad no longer go back a page
+
 ## v0.6.1 - 2026-12-24
 
 - On a phone held upright, the play reaches the edges, with room for your thumb below. Sideways, it takes the whole height
