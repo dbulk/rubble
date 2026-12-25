@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- On a phone held upright, the play reaches the edges, with room for your thumb below. Sideways, it takes the whole height
+- Menu, on the pause screen, goes back to the start screen, where you can resume
+- For sites: the game fires `startopen` and `startclose` as its start screen opens and closes, so your page can make room for the play
+
 ## v0.6.0 - 2026-12-24
 
 - Full screen is bigger: the play takes the whole height of a wide screen, dark at the sides, with sharper drawing, and the buttons and text are larger to match
