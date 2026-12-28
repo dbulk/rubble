@@ -109,7 +109,7 @@ export class Renderer {
       context.fillStyle = 'rgb(0 0 0 / 0.5)';
       context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE, 3);
       context.fillStyle = '#f1efe9';
-      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE * left / (seconds ?? uses ?? left), 3);
+      context.fillRect(x - ACTIVE_SIZE / 2, HEIGHT - 11, ACTIVE_SIZE * (left === Infinity ? 1 : left / (seconds ?? uses ?? left)), 3);
       x += ACTIVE_SIZE + 8;
     }
   }

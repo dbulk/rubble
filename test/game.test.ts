@@ -5,6 +5,7 @@ import {
   BALLS, BALL_SIZE, Game, HEIGHT, PADDLE_TOP, PADDLE_WIDTH, WIDTH, type GameEvent, type Input
 } from '../src/game.ts';
 import { SHAPES, layout } from '../src/levels.ts';
+import { pattern } from '../src/patterns.ts';
 import { seeded } from '../src/random.ts';
 import { WARES } from '../src/shop.ts';
 
@@ -89,8 +90,8 @@ test('no layout comes up twice, and the patterns are different every game', () =
   assert.equal(one.filter((level) => two.includes(level)).length, SHAPES.length);
 });
 
-test('bricks get harder', () => {
-  const hardest = (level: number): number => Math.max(...layout(level, seeded(1)).flatMap((row) => [...row].map(Number)));
+test('patterns get harder', () => {
+  const hardest = (level: number): number => Math.max(...pattern(level, seeded(1)).flatMap((row) => [...row].map(Number)));
   assert.deepEqual([2, 8, 14, 22].map(hardest), [2, 3, 4, 5]);
 });
 
@@ -176,7 +177,7 @@ test('the game is over once every ball is lost', () => {
 });
 
 test('levels can be cleared, and go on past the last shape', () => {
-  for (const start of [1, SHAPES.length * 2 - 1]) {
+  for (const start of [1, SHAPES.length]) {
     const { game, events } = autoplay(4, 200_000, start);
     assert.ok(game.level > start + 2, `only got from level ${start} to ${game.level}`);
     assert.equal(events.filter(({ type }) => type === 'cleared').length, game.level - start);

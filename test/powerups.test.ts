@@ -33,26 +33,29 @@ test('a powerup falls, and is caught by the paddle or lost', () => {
   assert.deepEqual(game.falling, []);
 });
 
-test('the beam changes length for a while', () => {
-  for (const { type, width } of [{ type: 'long', width: LONG_PADDLE_WIDTH }, { type: 'short', width: SHORT_PADDLE_WIDTH }] as const) {
+test('a long beam lasts, and a short one goes back after a while', () => {
+  for (const { type, width, after } of [
+    { type: 'long', width: LONG_PADDLE_WIDTH, after: LONG_PADDLE_WIDTH },
+    { type: 'short', width: SHORT_PADDLE_WIDTH, after: PADDLE_WIDTH }
+  ] as const) {
     const game = playing();
     assert.deepEqual(give(game, type), [type === 'long' ? 'good' : 'bad']);
     assert.equal(game.paddleWidth, width);
     game.step(0, { paddle: 0 });
     assert.equal(game.paddle, width / 2);
     game.step(0, { paddle: WIDTH / 2 });
-    run(game, 21);
-    assert.equal(game.paddleWidth, PADDLE_WIDTH);
+    run(game, 60);
+    assert.equal(game.paddleWidth, after);
   }
 });
 
 test('opposites cancel, and the same again starts its time over', () => {
   const game = playing();
-  give(game, 'long');
-  run(game, 5);
-  give(game, 'long');
-  assert.ok((game.active.get('long') ?? 0) > 19);
   give(game, 'short');
+  run(game, 5);
+  give(game, 'short');
+  assert.ok((game.active.get('short') ?? 0) > 14);
+  give(game, 'long');
   assert.equal(game.active.size, 0);
 });
 
@@ -72,9 +75,24 @@ test('slow and fast change how far the ball goes', () => {
 
 test('time only runs out while the ball is moving', () => {
   const game = new Game(1);
-  give(game, 'long');
+  give(game, 'heavy');
   run(game, 60);
-  assert.equal(game.active.get('long'), 20);
+  assert.equal(game.active.get('heavy'), 10);
+});
+
+test('a new level ends what lasts for a level, and brings the balls back up to three', () => {
+  for (const { balls, next } of [{ balls: 1, next: BALLS }, { balls: BALLS + 2, next: BALLS + 2 }]) {
+    const game = playing();
+    give(game, 'long');
+    give(game, 'slow');
+    give(game, 'magnet');
+    game.balls = balls;
+    game.bricks = [];
+    game.step(STEP);
+    assert.equal(game.level, 2);
+    assert.equal(game.balls, next);
+    assert.deepEqual([...game.active.keys()], ['magnet']);
+  }
 });
 
 test('losing a ball ends everything that was on or falling', () => {

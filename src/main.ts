@@ -78,6 +78,7 @@ class GameElement extends Shell {
   }
 
   protected setPlaying (playing: boolean): void {
+    this.holdStill(playing);
     if (playing) {
       this.loop.start();
       this.mouse.hold();
@@ -91,6 +92,7 @@ class GameElement extends Shell {
   }
 
   protected startCount (): void {
+    this.holdStill(true); // a finger put down now may still be there when play starts
     this.mouse.hold(); // the browser wants a click for it, so it can't wait for the count
     this.moneyButton.disabled = false;
     this.draw(); // with anything just bought
@@ -138,6 +140,11 @@ class GameElement extends Shell {
     } else {
       this.keys.press(event.code);
     }
+  }
+
+  /** Stops fingers scrolling, from anywhere on the game, as they can steer from anywhere on it */
+  private holdStill (still: boolean): void {
+    this.style.touchAction = still ? 'none' : '';
   }
 
   private inside (event: Event): boolean {

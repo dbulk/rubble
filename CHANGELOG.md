@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.7.0 - 2026-12-28
+
+- The name of each level's mountain is in the bottom corner
+- Every level starts with at least three balls, and any extra ones are kept
+- Long beam and Slow last until the end of the level, unless you lose the ball, and Heavy ball lasts 10 seconds instead of 7
+- The 25 shapes now come one after another, from the wall to the citadel, and the random patterns start at level 26
+- On a phone, dragging below the play moves the paddle without scrolling the page
+- While the game holds the mouse, two fingers on a trackpad no longer go back a page
+
 ## v0.6.1 - 2026-12-24
 
 - On a phone held upright, the play reaches the edges, with room for your thumb below. Sideways, it takes the whole height

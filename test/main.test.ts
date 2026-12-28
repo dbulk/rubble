@@ -108,3 +108,16 @@ test('a key held through the count works from the start, but one pressed and let
   press('ArrowLeft'); // lets go
   element.remove();
 });
+
+test('fingers scroll only when they are not steering', () => {
+  const element = play();
+  assert.equal(element.style.touchAction, 'none');
+  press('p');
+  assert.equal(element.style.touchAction, '');
+  wait(1);
+  look(element).click('Resume');
+  assert.equal(element.state, 'counting');
+  assert.equal(element.style.touchAction, 'none');
+  element.remove();
+  assert.equal(element.style.touchAction, '');
+});

@@ -20,6 +20,12 @@ export class Mouse {
   listen (signal: AbortSignal): void {
     window.addEventListener('pointerdown', ({ pointerType }) => { this.pointerType = pointerType; }, { signal, capture: true });
     document.addEventListener('pointerlockchange', this.onLockChange, { signal });
+    // Or two fingers sideways on a trackpad can go back a page. It has to say it isn't passive, or it can't prevent anything.
+    window.addEventListener('wheel', (event) => {
+      if (this.held) {
+        event.preventDefault();
+      }
+    }, { signal, passive: false });
   }
 
   get held (): boolean {
