@@ -12,7 +12,7 @@ export function drawWares (
     const count = shop.count(ware);
     const price = shop.price(ware, level);
     const { name, about } = ware === 'sorting'
-      ? { name: 'Sorting', about: 'One bad sign fewer in each level' }
+      ? { name: 'Sorting', about: 'One fewer bad sign in each level' }
       : POWERUPS[ware];
     const owned = ware === 'sorting' ? `${count} bought` : `${count} of ${POWERUPS[ware].most}`;
     const button = el('button', { type: 'button', className: 'ware', ariaDisabled: String(!shop.canBuy(ware, level)) },

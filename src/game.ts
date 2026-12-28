@@ -206,11 +206,7 @@ export class Game {
   private startLevel (level: number): void {
     this.level = level;
     this.balls = Math.max(this.balls, BALLS); // extra ones are kept
-    for (const type of this.active.keys()) {
-      if (POWERUPS[type].wholeLevel === true) {
-        this.active.delete(type);
-      }
-    }
+    this.active.clear();
     this.bricks = build(level, this.random);
     this.hide([...this.shop.good, ...this.pickBad(this.shop.bad(level))]);
   }

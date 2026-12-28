@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Every powerup that's on, good or bad, ends when you clear the level, as it does when you lose the ball
+
 ## v0.7.0 - 2026-12-28
 
 - The name of each level's mountain is in the bottom corner
