@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.7.0 - 2026-12-28
 
 - The name of each level's mountain is in the bottom corner
 - Every level starts with at least three balls, and any extra ones are kept
