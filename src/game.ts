@@ -68,7 +68,7 @@ export class Game {
   falling: Falling[] = [];
   rubble: Rubble[] = [];
   readonly shop = new Shop();
-  /** The powerups that are on, with the seconds or uses each has left */
+  /** The powerups that are on, with the seconds or uses each has left, or Infinity for the whole level */
   readonly active = new Map<PowerupType, number>();
   readonly seed: number;
   private readonly random: Random;
@@ -205,6 +205,12 @@ export class Game {
 
   private startLevel (level: number): void {
     this.level = level;
+    this.balls = Math.max(this.balls, BALLS); // extra ones are kept
+    for (const type of this.active.keys()) {
+      if (POWERUPS[type].wholeLevel === true) {
+        this.active.delete(type);
+      }
+    }
     this.bricks = build(level, this.random);
     this.hide([...this.shop.good, ...this.pickBad(this.shop.bad(level))]);
   }
@@ -220,8 +226,8 @@ export class Game {
   }
 
   private take (type: PowerupType): void {
-    const { seconds, uses, opposite } = POWERUPS[type];
-    const lasts = seconds ?? uses;
+    const { seconds, uses, wholeLevel, opposite } = POWERUPS[type];
+    const lasts = wholeLevel === true ? Infinity : seconds ?? uses;
     if (type === 'extra') {
       this.balls++;
     } else if (type === 'multi') {
