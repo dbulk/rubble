@@ -9,8 +9,8 @@ test('a skyline is a first height and the steps after it', () => {
 
 test('every level up to 50 has its own scene, above the ground and below the top of the field', () => {
   assert.equal(SCENES, 50);
-  assert.equal(new Set(SKYLINES.map((scene) => scene.join())).size, SCENES);
-  for (const heights of SKYLINES.flat().map(heightsOf)) {
+  assert.equal(new Set(SKYLINES.map(({ ridges }) => ridges.join())).size, SCENES);
+  for (const heights of SKYLINES.flatMap(({ ridges }) => ridges).map(heightsOf)) {
     assert.equal(heights.length, 121);
     assert.ok(heights.every((height) => height >= 0 && height <= 300));
   }

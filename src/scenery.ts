@@ -30,7 +30,8 @@ export function heightsOf (skyline: string): number[] {
 /** Everything behind the bricks, different on each level. It doesn't move, so it only needs drawing once a level. */
 export function drawScenery (context: CanvasRenderingContext2D, level: number): void {
   const { sky, far, near, mist } = LIGHTS[(level - 1) % LIGHTS.length];
-  const skylines = SKYLINES[(level - 1) % SCENES].map(heightsOf);
+  const { name, ridges } = SKYLINES[(level - 1) % SCENES];
+  const skylines = ridges.map(heightsOf);
   const air = context.createLinearGradient(0, 0, 0, GROUND - 100);
   sky.forEach((color, i) => { air.addColorStop(i / (sky.length - 1), color); });
   context.fillStyle = air;
@@ -56,4 +57,13 @@ export function drawScenery (context: CanvasRenderingContext2D, level: number): 
     context.fill();
     context.globalAlpha = 1;
   });
+
+  // Faint, and below the paddle, in the corner that the powerups don't use
+  context.save();
+  context.globalAlpha = 0.35;
+  context.fillStyle = '#f1efe9';
+  context.font = '12px system-ui, sans-serif';
+  context.textAlign = 'right';
+  context.fillText(name, WIDTH - 14, HEIGHT - 12);
+  context.restore();
 }
