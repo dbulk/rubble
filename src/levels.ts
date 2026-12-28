@@ -251,8 +251,7 @@ export const SHAPES: ReadonlyArray<readonly string[]> = [
   ]
 ];
 
-/** Every other level is a shape. The rest are patterns, as is everything after the last shape, so nothing comes round again. */
+/** The shapes come first, in order. Everything after the last one is a pattern, so nothing comes round again. */
 export function layout (level: number, random: Random): readonly string[] {
-  const shape = (level - 1) / 2; // only a whole number on odd levels
-  return SHAPES[shape] ?? pattern(level, random);
+  return SHAPES[level - 1] ?? pattern(level, random);
 }

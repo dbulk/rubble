@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The 25 shapes now come one after another, from the wall to the citadel, and the random patterns start at level 26
 - On a phone, dragging below the play moves the paddle without scrolling the page
 - While the game holds the mouse, two fingers on a trackpad no longer go back a page
 
