@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.7.1 - 2026-12-28
 
+- A new level starts as soon as you press Start, without the count, as the ball waits for you to launch it
 - Every powerup that's on, good or bad, ends when you clear the level, as it does when you lose the ball
 
 ## v0.7.0 - 2026-12-28
