@@ -80,18 +80,19 @@ test('time only runs out while the ball is moving', () => {
   assert.equal(game.active.get('heavy'), 10);
 });
 
-test('a new level ends what lasts for a level, and brings the balls back up to three', () => {
+test('a new level ends everything that was on, and brings the balls back up to three', () => {
   for (const { balls, next } of [{ balls: 1, next: BALLS }, { balls: BALLS + 2, next: BALLS + 2 }]) {
     const game = playing();
-    give(game, 'long');
-    give(game, 'slow');
-    give(game, 'magnet');
+    for (const type of ['long', 'fast', 'magnet', 'net', 'dynamite', 'heavy'] as const) {
+      give(game, type);
+    }
+    assert.equal(game.active.size, 6);
     game.balls = balls;
     game.bricks = [];
     game.step(STEP);
     assert.equal(game.level, 2);
     assert.equal(game.balls, next);
-    assert.deepEqual([...game.active.keys()], ['magnet']);
+    assert.equal(game.active.size, 0);
   }
 });
 

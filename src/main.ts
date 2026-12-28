@@ -188,7 +188,7 @@ class GameElement extends Shell {
       const { earned } = game.shop;
       this.finish(`You earned ${money(earned)}`, { score: earned });
     } else if (events.some(({ type }) => type === 'level')) {
-      this.interrupt(`Level ${game.level}`, this.pauseContent(), 'Start');
+      this.interrupt(`Level ${game.level}`, this.pauseContent(), 'Start', { countIn: false }); // the ball waits to be launched
     }
     return events;
   }

@@ -55,7 +55,8 @@ test('a cleared level stops at the shop, and the last ball ends the game', () =>
   assert.equal(look(element).title, 'Level 2');
   wait(1);
   look(element).click('Start');
-  wait(3.1);
+  assert.equal(element.state, 'playing', 'without a count, as the ball waits');
+  assert.equal(game.inPlay[0].held, true);
   game.balls = 1;
   press(' ', 'Space');
   wait(0.1);
