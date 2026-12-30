@@ -1,4 +1,4 @@
-import { el, reducedMotion } from '@dbulk/game-shell';
+import { el, link, reducedMotion } from '@dbulk/game-shell';
 import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { makeDemo } from './backdrop.ts';
 import { Effects } from './effects.ts';
@@ -21,10 +21,14 @@ Move: mouse, touch or ←/→
 Launch: click or Space
 Shop: tap your money or B`;
 
-const CREDITS = `Made by Dave Bulkin
-Code under the MIT license
-Mountains from terrain data by Land Information New Zealand, CC BY 3.0 NZ
-Logo lettering from Bowlby One by Vernon Adams`;
+const REPO = 'https://github.com/dbulk/rubble';
+
+const credits = (): Content => [
+  el('p', {}, 'Made by ', link('Dave Bulkin', 'https://dave.bulkin.net'),
+    '\nCode on ', link('GitHub', REPO), ', under the ', link('MIT license', `${REPO}/blob/main/LICENSE`),
+    '\nMountains from ', link('terrain data', 'https://registry.opendata.aws/terrain-tiles/'), ' by Land Information New Zealand, ', link('CC BY 3.0 NZ', 'https://creativecommons.org/licenses/by/3.0/nz/'),
+    '\nLogo lettering from ', link('Bowlby One', 'https://fonts.google.com/specimen/Bowlby+One'), ' by Vernon Adams')
+];
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
@@ -103,7 +107,7 @@ class GameElement extends Shell {
   }
 
   protected creditsContent (): Content {
-    return [CREDITS];
+    return credits();
   }
 
   /** The shop is open whenever play stops */
