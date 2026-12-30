@@ -1,6 +1,6 @@
 {
   "name": "rubble",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Knock down every brick with a wrecking ball",
   "scripts": {
     "start": "vite",
@@ -24,6 +24,6 @@
     "vite": "^8.4.4"
   },
   "dependencies": {
-    "@dbulk/game-shell": "https://github.com/dbulk/game-shell/releases/download/v0.1.4/dbulk-game-shell-0.1.4.tgz"
+    "@dbulk/game-shell": "https://github.com/dbulk/game-shell/releases/download/v0.2.0/dbulk-game-shell-0.2.0.tgz"
   }
 }
