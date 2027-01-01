@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.0 - 2026-12-31
 
 - From level 6, the more powerups you've bought, the more the ball speeds up with each hit of the paddle, and the faster it can get. It still starts at the same speed
 
