@@ -19,6 +19,10 @@ const PADDLE_SPEED = 620;
 const START_SPEED = 460;
 const HIT_SPEED_UP = 1.02; // per paddle hit
 const MAX_SPEED = 800;
+// After the first levels, both go up with each good powerup bought, or those would make the later levels easier
+const LAST_EASY_LEVEL = 5;
+const HIT_SPEED_UP_PER_POWERUP = 0.001;
+const MAX_SPEED_PER_POWERUP = 20;
 const MAX_BOUNCE = Math.PI / 3;
 const SPREAD = Math.PI / 9; // between the balls that one splits into
 const MAX_IN_PLAY = 15;
@@ -378,7 +382,7 @@ export class Game {
     if (fromY <= front && ball.y > front && Math.abs(offset) <= 1) {
       // Where the ball lands sets its angle: straight up off the middle, shallow off the ends
       ball.y = front;
-      this.aim(ball, Math.min(MAX_SPEED, Math.hypot(ball.vx, ball.vy) * HIT_SPEED_UP), offset * MAX_BOUNCE);
+      this.aim(ball, this.speedUp(Math.hypot(ball.vx, ball.vy)), offset * MAX_BOUNCE);
       ball.held = this.use('magnet');
       ball.offset = ball.x - this.paddle;
       events.push({ type: ball.held ? 'stick' : 'paddle' });
@@ -395,6 +399,12 @@ export class Game {
         events.push({ type: 'lost' });
       }
     }
+  }
+
+  /** How fast a ball leaves the paddle, from how fast it came */
+  private speedUp (speed: number): number {
+    const bought = this.level > LAST_EASY_LEVEL ? this.shop.good.length : 0;
+    return Math.min(MAX_SPEED + bought * MAX_SPEED_PER_POWERUP, speed * (HIT_SPEED_UP + bought * HIT_SPEED_UP_PER_POWERUP));
   }
 
   /** The angle is from straight up, and positive to the right */

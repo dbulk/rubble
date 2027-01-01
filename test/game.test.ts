@@ -114,6 +114,37 @@ test('the ball launches at the same speed on every level', () => {
   assert.equal(new Set(speeds).size, 1);
 });
 
+test('from level 6 the ball speeds up more, and to a higher top speed, with each powerup bought, but launches the same', () => {
+  const speeds = (powerups: number, level: number): { launch: number, hit: number, top: number } => {
+    const game = new Game(1);
+    game.level = level;
+    game.shop.money = 1e6;
+    for (let i = 0; i < powerups; i++) {
+      const ware = WARES.find((ware) => ware !== 'sorting' && game.shop.canBuy(ware, 1));
+      assert.ok(ware !== undefined && game.shop.buy(ware, 1));
+    }
+    game.bricks = [{ x: 0, y: 0, strength: 1, left: 1 }];
+    game.step(0, { launch: true });
+    const [ball] = game.inPlay;
+    const speed = (): number => Math.hypot(ball.vx, ball.vy);
+    const bounce = (): number => { // off the middle of the paddle
+      Object.assign(ball, { x: game.paddle, y: PADDLE_TOP - BALL_SIZE / 2 - 1, vx: 0, vy: speed() });
+      assert.ok(game.step(STEP).some(({ type }) => type === 'paddle'));
+      return speed();
+    };
+    const launch = speed();
+    const hit = bounce() / launch;
+    for (let i = 0; i < 60; i++) {
+      bounce();
+    }
+    return { launch: Math.round(launch), hit: Number(hit.toFixed(4)), top: Math.round(speed()) };
+  };
+  assert.deepEqual(speeds(22, 5), { launch: 460, hit: 1.02, top: 800 });
+  assert.deepEqual(speeds(0, 6), { launch: 460, hit: 1.02, top: 800 });
+  assert.deepEqual(speeds(1, 6), { launch: 460, hit: 1.021, top: 820 });
+  assert.deepEqual(speeds(22, 6), { launch: 460, hit: 1.042, top: 1240 });
+});
+
 test('the paddle stays in the field', () => {
   const game = new Game(1);
   game.step(0, { paddle: -100 });
